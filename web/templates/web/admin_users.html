@@ -27,7 +27,7 @@
   const ROLE = {normal_user: 'کاربر عادی', manager: 'مدیر', purchaser: 'کارپرداز', warehouse_keeper: 'انباردار'};
   let allUsers = [];
   async function load() {
-    const r = await api('/accounts/users/?status=' + encodeURIComponent(st.value));
+    const r = await apiAll('/accounts/users/?status=' + encodeURIComponent(st.value));
     if (!r.ok) { list.innerHTML = `<div class="msg err">${esc(errText(r.data))}</div>`; return; }
     allUsers = r.data.results || r.data;
     renderUsers();
