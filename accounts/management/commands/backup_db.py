@@ -7,14 +7,10 @@ import tempfile
 import zipfile
 from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from accounts.backup_crypto import encrypt_file, load_backup_key
-
-TEHRAN=ZoneInfo("Asia/Tehran")
-
 
 def _pg_tool(name):
     found=shutil.which(name) or shutil.which(name+".exe")
@@ -49,7 +45,7 @@ class Command(BaseCommand):
         db=settings.DATABASES["default"]
         backup_dir=Path(os.environ.get("BACKUP_DIR",settings.BASE_DIR/"backups_data")).resolve()
         backup_dir.mkdir(parents=True,exist_ok=True)
-        stamp=datetime.now(TEHRAN).strftime("%Y%m%d_%H%M%S_%f")
+        stamp=datetime.now().astimezone().strftime("%Y%m%d_%H%M%S_%f")
         final=backup_dir/f"UniversityPurchase_{stamp}.upbk"
         try:
             with tempfile.TemporaryDirectory(prefix="universitypurchase-backup-") as temp:
