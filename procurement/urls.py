@@ -12,7 +12,7 @@ urlpatterns = [
     path("api/notifications/", include("notifications.urls")),
 ]
 
-# در حالت توسعه فقط فایل‌های استاتیک عمومی serve می‌شوند.
-# فایل‌های media شامل امضاها و ضمائم هستند و باید فقط از endpointهای کنترل‌شده عبور کنند.
+# در حالت توسعه فقط staticfiles عمومی serve می‌شوند؛ media خصوصی عمداً route عمومی ندارد.
 if settings.DEBUG:
-    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+    from django.contrib.staticfiles.urls import staticfiles_urlpatterns
+    urlpatterns += staticfiles_urlpatterns()
