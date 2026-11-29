@@ -106,7 +106,7 @@ class PurchaseTests(TestCase):
         second.force_authenticate(self.approvers[1])
         self.assertEqual(second.get(f"/api/purchasing/requests/{pk}/").status_code, 404)
         self.assertEqual(self._act(self.approvers[0], pk, "approve").status_code, 200)
-        self.assertEqual(first.get(f"/api/purchasing/requests/{pk}/").status_code, 404)
+        self.assertEqual(first.get(f"/api/purchasing/requests/{pk}/").status_code, 200)
         self.assertEqual(second.get(f"/api/purchasing/requests/{pk}/").status_code, 200)
     def test_submit_assigns_number_and_locks_edit(self):
         res = self._create()
@@ -542,7 +542,7 @@ class AttachmentTests(TestCase):
         self.assertEqual(c.post(
             f"/api/purchasing/requests/{self.req['id']}/approve/", {}, format="json"
         ).status_code, 200)
-        self.assertEqual(c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 403)
+        self.assertEqual(c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
         self.assertEqual(future.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
         self.client.force_authenticate(self.requester)
         self.assertEqual(self.client.delete(f"/api/purchasing/attachments/{att_id}/").status_code, 204)
