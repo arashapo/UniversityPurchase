@@ -19,12 +19,12 @@ html[data-theme=fantasy] button.ghost,html[data-theme=fantasy] .btn.ghost{backgr
 html[data-theme=fantasy] button.danger{background:#BE185D}
 *{box-sizing:border-box}
 body{margin:0;font-family:'Vazirmatn',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.7}
-.layout{display:flex;flex-wrap:wrap;min-height:100vh}
-aside{flex:0 0 250px;background:var(--side);color:#C9D8E0;padding:24px 16px;display:flex;flex-direction:column;gap:24px}
+.layout{display:flex;flex-wrap:nowrap;align-items:stretch;min-height:100vh;width:100%;min-width:0}
+aside{flex:0 0 272px;width:272px;min-width:272px;background:var(--side);color:#C9D8E0;padding:24px 16px;display:flex;flex-direction:column;gap:24px}
 aside .brand{color:#fff;font-weight:700;font-size:16px;padding:0 6px}
 aside a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;color:#C9D8E0;text-decoration:none;font-weight:500}
 aside a:hover,aside a.active{background:rgba(255,255,255,.1);color:#fff}
-main{flex:1 1 560px;min-width:0;padding:28px}
+main{flex:1 1 0;width:calc(100% - 272px);min-width:0;max-width:calc(100vw - 272px);padding:28px;overflow-x:auto}
 h1{font-size:24px;margin:0 0 12px} h2{font-size:18px;margin:0 0 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 1px 2px rgba(16,32,48,.04);margin-bottom:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:16px}
@@ -37,12 +37,12 @@ th{color:var(--muted);font-weight:600;font-size:12px}
 button,.btn{height:40px;padding:0 18px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 button.ghost,.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 button.danger{background:#B91C1C}
-input,select,textarea{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--input);color:var(--ink);width:100%}
+input,select,textarea{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--input);color:var(--ink);width:100%}.password-field{position:relative;width:100%}.password-field input{padding-left:82px}.password-toggle{position:absolute;left:6px;top:50%;transform:translateY(-50%);height:32px;padding:0 10px;font-size:12px}
 label{display:block;margin:10px 0 4px;color:var(--muted);font-size:13px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.row>*{flex:1 1 180px}
 .msg{padding:10px 14px;border-radius:12px;margin:10px 0}.msg.ok{background:#DCFCE7;color:#166534}.msg.err{background:#FEE2E2;color:#991B1B}
 img.sig{max-height:50px}
-@media(max-width:800px){aside{flex:1 1 100%}}
+@media(max-width:900px){.layout{flex-direction:column}aside{flex:0 0 auto;width:100%;min-width:0;max-width:100%;padding:16px}main{flex:1 1 auto;width:100%;max-width:100%;padding:18px;overflow-x:auto}}
 
 .hero{background:linear-gradient(135deg,var(--hero1),var(--hero2));color:#fff;border-radius:22px;padding:28px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}
 .hero .btn-white{background:#fff;color:#12202B}
@@ -71,7 +71,7 @@ img.sig{max-height:50px}
     <a href="/ui/" data-nav="dashboard">داشبورد</a>
     <a href="/ui/requests/new/" data-nav="new">ثبت درخواست جدید</a>
     <a href="/ui/reports/" data-nav="reports">گزارش‌ها</a>
-    <a class="prt" style="display:none" href="/ui/print-template/" data-nav="print">قالب چاپ بیمارستان</a>
+    <a class="prt gm" style="display:none" href="/ui/print-template/" data-nav="print">قالب رسمی چاپ</a>
     <div class="grp adm">مدیریت</div>
     <a class="adm" href="/ui/admin/users/" data-nav="users">مدیریت کاربران</a>
     <a class="adm" href="/ui/admin/chain/" data-nav="chain">گردش تأیید</a>
@@ -165,7 +165,7 @@ async function requireLogin() {
     document.querySelectorAll('.gm').forEach(el => el.style.display = '');
     startOnlineCount();
   }
-  if (['purchaser', 'warehouse_keeper'].includes(r.data.approved_role)) document.querySelectorAll('.prt').forEach(el => el.style.display = '');
+  if (r.data.is_general_manager) document.querySelectorAll('.prt').forEach(el => el.style.display = '');
   return r.data;
 }
 document.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === '{% block nav %}{% endblock %}') a.classList.add('active'); });
