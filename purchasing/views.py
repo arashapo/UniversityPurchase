@@ -429,7 +429,6 @@ class RequestAttachmentDetailView(APIView):
         if not (att.uploaded_by_id == request.user.id or is_general_manager(request.user)):
             raise PermissionDenied("فقط بارگذارندهٔ فایل یا مدیر کل می‌تواند آن را حذف کند.")
         req, name = att.request, att.original_name
-        att.file.delete(save=False)
         att.delete()
         from accounts.audit import log_action
         log_action(request.user, "attachment_delete", f"درخواست {req.number or req.pk} / {name}", request)
