@@ -14,6 +14,10 @@ if (-not $key) {
     $key=[Convert]::ToBase64String($bytes)
     [Environment]::SetEnvironmentVariable("BACKUP_ENCRYPTION_KEY",$key,"User")
 }
+try {
+    $keyBytes=[Convert]::FromBase64String($key)
+    if ($keyBytes.Length -ne 32) { throw "bad key size" }
+} catch { throw "کلید BACKUP_ENCRYPTION_KEY موجود معتبر نیست؛ آن را اصلاح یا حذف کنید و دوباره اجرا کنید." }
 [Environment]::SetEnvironmentVariable("BACKUP_DIR",$backupDir,"User")
 $env:BACKUP_ENCRYPTION_KEY=$key
 $env:BACKUP_DIR=$backupDir
