@@ -12,6 +12,15 @@ from .jalali import gregorian_to_jalali, jalali_to_gregorian
 from .models import PurchaseRequest
 
 TEHRAN = ZoneInfo("Asia/Tehran")
+def _excel_safe_text(value):
+    """Prevent spreadsheet formula injection from user-controlled text."""
+    if not isinstance(value, str):
+        return value
+    if value.lstrip("\ufeff\u200b\t\r\n ").startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
 PROCUREMENT_LABELS = {
     "": "شروع نشده",
     "purchased": "خریداری شده",
@@ -39,6 +48,8 @@ def parse_jalali_date(text, field):
 
 
 def build_queryset(user, hospital_id=None, date_from=None, date_to=None):
+    if date_from and date_to and date_from > date_to:
+        raise ValidationError({"to": "تاریخ پایان نباید قبل از تاریخ شروع باشد."})
     if is_general_manager(user):
         ids = [hospital_id] if hospital_id else None
     else:
@@ -91,16 +102,18 @@ def build_excel(qs):
         cell.alignment = Alignment(horizontal="center")
     for req in qs.order_by("submitted_at", "id"):
         ws.append([
-            req.number,
-            jdate(req.submitted_at),
-            req.hospital.name,
-            req.unit.name,
-            f"{req.requester.first_name} {req.requester.last_name}",
-            req.subject,
-            req.get_status_display(),
-            PROCUREMENT_LABELS.get(req.procurement_status, "نامشخص"),
-            req.progress_percent,
-            jdate(req.completed_at),
+            _excel_safe_text(value) for value in [
+                req.number,
+                jdate(req.submitted_at),
+                req.hospital.name,
+                req.unit.name,
+                f"{req.requester.first_name} {req.requester.last_name}",
+                req.subject,
+                req.get_status_display(),
+                PROCUREMENT_LABELS.get(req.procurement_status, "نامشخص"),
+                req.progress_percent,
+                jdate(req.completed_at),
+            ]
         ])
     for column in ws.columns:
         width = max(len(str(c.value or "")) for c in column) + 4
