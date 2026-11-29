@@ -54,6 +54,8 @@ def deactivate_membership(membership):
 
 @transaction.atomic
 def assign_local_manager(*, user, hospital):
+    if not user.is_active or user.approval_status != "approved":
+        raise ValidationError({"user": "مدیر محلی باید کاربر فعال و تأییدشده باشد."})
     # قفل روی ردیف بیمارستان تا دو درخواست همزمان از سقف ۲ عبور نکنند
     Hospital.objects.select_for_update().get(pk=hospital.pk)
     role = HospitalRole.Role.LOCAL_MANAGER
