@@ -17,11 +17,10 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
 def _local_ips():
     ips = {"localhost", "127.0.0.1", "0.0.0.0"}
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ips.add(s.getsockname()[0])
-        s.close()
-    except Exception:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            ips.add(s.getsockname()[0])
+    except OSError:
         pass
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None):
@@ -64,6 +63,8 @@ if os.environ.get("DJANGO_HTTPS", "0") == "1":
     SECURE_SSL_REDIRECT = True
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    # پراکسی مورداعتماد باید X-Forwarded-Proto را تنظیم و مقدار ارسالی کاربر را حذف کند.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # --- قطع خودکار نشست بعد از بی‌کاری ---
 SESSION_COOKIE_AGE = int(os.environ.get("SESSION_IDLE_MINUTES", "30")) * 60
