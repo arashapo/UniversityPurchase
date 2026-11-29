@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -58,6 +59,7 @@ class Command(BaseCommand):
             with tempfile.TemporaryDirectory(prefix="universitypurchase-restore-",dir=media_root.parent) as temp:
                 temp=Path(temp); zip_path=temp/"backup.zip"; dump=temp/"database.dump"
                 media_tar=temp/"media.tar.gz"; staged=temp/"media_new"
+                db=settings.DATABASES["default"]
                 try:
                     decrypt_file(candidate,zip_path,key)
                     with zipfile.ZipFile(zip_path,"r") as z:
@@ -65,24 +67,29 @@ class Command(BaseCommand):
                         if not required.issubset(set(z.namelist())): raise CommandError("محتوای پشتیبان کامل نیست.")
                         for name in required:
                             if z.getinfo(name).file_size>20*1024*1024*1024: raise CommandError("اندازه فایل پشتیبان غیرمجاز است.")
+                        manifest=json.loads(z.read("manifest.json"))
+                        if manifest.get("format")!=1 or manifest.get("database")!=str(db["NAME"]):
+                            raise CommandError("این نسخه پشتیبان متعلق به پایگاه دادهٔ تنظیم‌شده نیست.")
                         with z.open("database.dump") as src,dump.open("wb") as dst: shutil.copyfileobj(src,dst)
                         with z.open("media.tar.gz") as src,media_tar.open("wb") as dst: shutil.copyfileobj(src,dst)
-                except (ValueError,zipfile.BadZipFile,KeyError) as exc:
+                except (ValueError,zipfile.BadZipFile,KeyError,json.JSONDecodeError) as exc:
                     raise CommandError(f"فایل پشتیبان معتبر نیست: {exc}") from exc
                 _extract_media(media_tar,staged)
-                db=settings.DATABASES["default"]
                 cmd=[_pg_tool("pg_restore"),"--exit-on-error","--single-transaction","--clean","--if-exists",
                      "--no-owner","--no-privileges","--host",str(db.get("HOST") or "localhost"),
                      "--port",str(db.get("PORT") or "5432"),"--username",str(db.get("USER") or ""),
                      "--dbname",str(db["NAME"]),str(dump)]
-                try: subprocess.run(cmd,env=_database_env(),check=True,capture_output=True,text=True)
-                except subprocess.CalledProcessError as exc:
-                    raise CommandError(f"بازیابی دیتابیس ناموفق بود: {(exc.stderr or '')[-2000:]}") from exc
                 old=temp/"media_old"; had_old=media_root.exists()
                 if had_old: os.replace(media_root,old)
-                try: os.replace(staged,media_root)
-                except OSError:
+                try:
+                    os.replace(staged,media_root)
+                    subprocess.run(cmd,env=_database_env(),check=True,capture_output=True,text=True)
+                except subprocess.CalledProcessError as exc:
+                    shutil.rmtree(media_root,ignore_errors=True)
                     if had_old and old.exists(): os.replace(old,media_root)
+                    raise CommandError(f"بازیابی دیتابیس ناموفق بود: {(exc.stderr or '')[-2000:]}") from exc
+                except OSError:
+                    if had_old and old.exists() and not media_root.exists(): os.replace(old,media_root)
                     raise
             self.stdout.write(self.style.SUCCESS("بازیابی پایگاه داده و فایل‌های رسانه‌ای انجام شد."))
         except (OSError,tarfile.TarError,zipfile.BadZipFile) as exc:
