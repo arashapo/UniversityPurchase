@@ -370,6 +370,7 @@ ATTACHMENT_SIGNATURES = {
 
 
 class RequestAttachmentListView(APIView):
+    permission_classes = [IsApprovedActiveUser]
     parser_classes = [MultiPartParser]
 
     def get(self, request, pk):
@@ -408,6 +409,8 @@ class RequestAttachmentListView(APIView):
 
 
 class RequestAttachmentDetailView(APIView):
+    permission_classes = [IsApprovedActiveUser]
+
     def get(self, request, pk):
         att = get_object_or_404(PurchaseAttachment, pk=pk)
         if not can_access_attachments(request.user, att.request):
