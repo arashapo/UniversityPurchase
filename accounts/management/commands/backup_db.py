@@ -62,7 +62,10 @@ class Command(BaseCommand):
                 subprocess.run(cmd,env=_database_env(),check=True,capture_output=True,text=True)
                 media_root=Path(settings.MEDIA_ROOT)
                 with tarfile.open(media_tar,"w:gz") as tar:
-                    if media_root.exists(): tar.add(media_root,arcname="media",recursive=True)
+                    if media_root.exists():
+                        if any(item.is_symlink() for item in media_root.rglob("*")):
+                            raise CommandError("پوشه media دارای symlink است؛ برای پشتیبان کامل ابتدا آن را بررسی کنید.")
+                        tar.add(media_root,arcname="media",recursive=True)
                     else:
                         info=tarfile.TarInfo("media"); info.type=tarfile.DIRTYPE
                         tar.addfile(info)
