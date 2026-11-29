@@ -89,9 +89,9 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         ensure_owner_or_gm(self.request.user, instance)
+        services.delete_request(instance)
         from accounts.audit import log_action
         log_action(self.request.user, "request_delete", f"{instance.number or instance.pk} / {instance.subject}", self.request)
-        services.delete_request(instance)
 
     @action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
