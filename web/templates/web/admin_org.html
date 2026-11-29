@@ -69,7 +69,7 @@
     units_.innerHTML = units.length ? `<table><tr><th>واحد</th><th>کد</th><th>والد</th></tr>` +
       units.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.code)}</td><td>${esc((units.find(x => x.id === u.parent) || {}).name || '—')}</td></tr>`).join('') + `</table>`
       : 'هنوز واحدی ثبت نشده است.';
-    const users = list(await api('/accounts/users/?status=approved'));
+    const users = list(await apiAll('/accounts/users/?status=approved'));
     const inHospital = users.filter(u => String(u.hospital) === hid);
     mu.innerHTML = inHospital.map(u => `<option value="${u.id}">${esc(u.first_name)} ${esc(u.last_name)} (${esc(u.national_code)})</option>`).join('');
     lu.innerHTML = users.map(u => `<option value="${u.id}">${esc(u.first_name)} ${esc(u.last_name)} (${esc(u.national_code)})</option>`).join('');
