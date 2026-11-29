@@ -77,6 +77,14 @@ class AccountTests(TestCase):
         p1.refresh_from_db()
         self.assertEqual(p1.approval_status, "approved")
         self.assertEqual(p1.approved_role, "purchaser")
+        self.assertEqual(
+            self.client.post(f"/api/accounts/users/{p1.pk}/reject/", {"reason": "آزمایش"}, format="json").status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post(f"/api/accounts/users/{p1.pk}/approve/", {"approved_role": "normal_user"}, format="json").status_code,
+            400,
+        )
 
     def test_eight_failures_lock_for_ten_minutes(self):
         u = self._approved("3000000001", self.h1)
