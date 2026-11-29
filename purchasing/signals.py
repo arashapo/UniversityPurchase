@@ -12,4 +12,11 @@ def delete_attachment_file(sender, instance, **kwargs):
         return
     storage = instance.file.storage
     name = instance.file.name
-    transaction.on_commit(lambda: storage.delete(name))
+    def cleanup():
+        try:
+            storage.delete(name)
+        except OSError:
+            # A storage failure must not turn a successful database deletion into a 500 response.
+            pass
+
+    transaction.on_commit(cleanup)
