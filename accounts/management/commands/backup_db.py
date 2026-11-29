@@ -19,12 +19,13 @@ TEHRAN=ZoneInfo("Asia/Tehran")
 def _pg_tool(name):
     found=shutil.which(name) or shutil.which(name+".exe")
     if found: return found
-    roots=[os.environ.get("PG_BIN",""),str(Path(os.environ.get("PROGRAMFILES",r"C:\Program Files"))/"PostgreSQL")]
-    for root in roots:
-        folder=Path(root)
-        if folder.is_dir():
-            candidates=sorted(folder.glob("*/bin/"+name+(".exe" if os.name=="nt" else "")),reverse=True)
-            if candidates: return str(candidates[0])
+    direct=Path(os.environ.get("PG_BIN",""))
+    direct_tool=direct/(name+(".exe" if os.name=="nt" else ""))
+    if direct_tool.is_file(): return str(direct_tool)
+    root=Path(os.environ.get("PROGRAMFILES",r"C:\Program Files"))/"PostgreSQL"
+    if root.is_dir():
+        candidates=sorted(root.glob("*/bin/"+name+(".exe" if os.name=="nt" else "")),reverse=True)
+        if candidates: return str(candidates[0])
     raise CommandError(f"ابزار {name} پیدا نشد؛ مسیر PostgreSQL bin را به PATH یا PG_BIN اضافه کنید.")
 
 
@@ -48,7 +49,7 @@ class Command(BaseCommand):
         db=settings.DATABASES["default"]
         backup_dir=Path(os.environ.get("BACKUP_DIR",settings.BASE_DIR/"backups_data")).resolve()
         backup_dir.mkdir(parents=True,exist_ok=True)
-        stamp=datetime.now(TEHRAN).strftime("%Y%m%d_%H%M%S")
+        stamp=datetime.now(TEHRAN).strftime("%Y%m%d_%H%M%S_%f")
         final=backup_dir/f"UniversityPurchase_{stamp}.upbk"
         try:
             with tempfile.TemporaryDirectory(prefix="universitypurchase-backup-") as temp:
