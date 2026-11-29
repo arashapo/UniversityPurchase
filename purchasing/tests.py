@@ -474,8 +474,19 @@ class AttachmentTests(TestCase):
             national_code="5000000003", password=PASSWORD, first_name="د", last_name="ر",
             hospital=self.h, approval_status="approved",
         )
+        self.future_approver = None
         for i in range(6):
-            ApprovalChainStep.objects.create(hospital=self.h, order=i + 1, approver=self.approver)
+            if i == 0:
+                chain_approver = self.approver
+            else:
+                chain_approver = User.objects.create_user(
+                    national_code=f"500000001{i}", password=PASSWORD, first_name="ت", last_name=str(i),
+                    hospital=self.h, approval_status="approved",
+                )
+                chain_approver.signature.save("sig.png", ContentFile(PNG), save=True)
+            if i == 1:
+                self.future_approver = chain_approver
+            ApprovalChainStep.objects.create(hospital=self.h, order=i + 1, approver=chain_approver)
         self.client = APIClient()
         self.client.force_authenticate(self.requester)
         self.req = self.client.post("/api/purchasing/requests/", {
