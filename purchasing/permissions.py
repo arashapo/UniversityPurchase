@@ -9,7 +9,7 @@ def ensure_owner_or_gm(user, req):
 
 
 def can_access_attachments(user, req):
-    """فقط ثبت‌کنندهٔ درخواست، تأییدکنندگان همان درخواست (در هر دوری) و مدیر کل."""
+    """ثبت‌کننده، تأییدکنندگان، کارشناسان ارجاع‌شده و مدیر کل به ضمائم دسترسی دارند."""
     from .models import PurchaseApproval
 
     if is_general_manager(user):
