@@ -14,7 +14,6 @@ INSTALLED_APPS = [
     "organization",
     "purchasing",
     "web",
-    "backups",
     "notifications",
 ]
 MIDDLEWARE = [
