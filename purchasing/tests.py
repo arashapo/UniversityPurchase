@@ -530,6 +530,7 @@ class AttachmentTests(TestCase):
         self.assertEqual(self._act(self.approver, self.req["id"], "approve").status_code, 200)
         self.assertEqual(c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 403)
         self.assertEqual(future.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
+        self.client.force_authenticate(self.requester)
         self.assertEqual(self.client.delete(f"/api/purchasing/attachments/{att_id}/").status_code, 204)
 
     def test_attachment_file_is_removed_when_request_is_deleted(self):
