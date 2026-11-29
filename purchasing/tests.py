@@ -538,7 +538,10 @@ class AttachmentTests(TestCase):
         future = APIClient()
         future.force_authenticate(self.future_approver)
         self.assertEqual(future.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 403)
-        self.assertEqual(self._act(self.approver, self.req["id"], "approve").status_code, 200)
+        c.force_authenticate(self.approver)
+        self.assertEqual(c.post(
+            f"/api/purchasing/requests/{self.req['id']}/approve/", {}, format="json"
+        ).status_code, 200)
         self.assertEqual(c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 403)
         self.assertEqual(future.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
         self.client.force_authenticate(self.requester)
@@ -570,7 +573,7 @@ class AttachmentTests(TestCase):
             national_code="5000000004", password=PASSWORD, first_name="ک", last_name="ت",
             hospital=self.h, approval_status="approved",
         )
-        approval = PurchaseApproval.objects.create(
+        approval = PurchaseApproval.objects.get(
             request_id=self.req["id"], cycle=1, order=1, approver=self.approver,
         )
         ExpertReferral.objects.create(approval=approval, expert=expert, referred_by=self.approver)
