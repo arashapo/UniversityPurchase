@@ -97,6 +97,16 @@ def submit_request(req):
     chain = _chain_for(req.hospital)
     if len(chain) < MIN_CHAIN_STEPS:
         raise ValidationError({"detail": f"گردش تأیید این بیمارستان باید حداقل {MIN_CHAIN_STEPS} مرحله داشته باشد."})
+    unavailable = [
+        step for step in chain
+        if (
+            not step.approver.is_active
+            or step.approver.approval_status != "approved"
+            or not step.approver.has_valid_signature()
+        )
+    ]
+    if unavailable:
+        raise ValidationError({"detail": "همهٔ تأییدکنندگان گردش باید فعال، تأییدشده و دارای فایل امضای معتبر باشند."})
     if req.status == Status.DRAFT:
         req.number = next_request_number(req.hospital)
         req.print_snapshot = template_snapshot(req.hospital)
@@ -262,7 +272,7 @@ def replace_chain(hospital, steps):
     if len({a.pk for a in approvers}) != len(approvers):
         raise ValidationError({"steps": "یک نفر نمی‌تواند در دو مرحله باشد."})
     for a in approvers:
-        if a.hospital_id != hospital.pk or a.approval_status != "approved":
+        if a.hospital_id != hospital.pk or not a.is_active or a.approval_status != "approved":
             raise ValidationError({"steps": f"{a.first_name} {a.last_name} باید کاربر تأییدشدهٔ همین بیمارستان باشد."})
     ApprovalChainStep.objects.filter(hospital=hospital).delete()
     for i, s in enumerate(steps, start=1):
