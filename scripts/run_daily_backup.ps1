@@ -17,12 +17,18 @@ foreach ($file in @(".env","config.env")) {
         }
     }
 }
-if (-not $env:BACKUP_ENCRYPTION_KEY) {
-    $env:BACKUP_ENCRYPTION_KEY=[Environment]::GetEnvironmentVariable("BACKUP_ENCRYPTION_KEY","User")
+$requiredUserVariables=@(
+    "DJANGO_SECRET_KEY","DJANGO_DEBUG","DJANGO_ALLOWED_HOSTS","DJANGO_CSRF_ORIGINS","DJANGO_HTTPS",
+    "DB_NAME","DB_USER","DB_PASSWORD","DB_HOST","DB_PORT","SESSION_IDLE_MINUTES","DB_CONN_MAX_AGE",
+    "BACKUP_ENCRYPTION_KEY","BACKUP_DIR","BACKUP_OFFSITE_DIR","PG_BIN"
+)
+foreach ($name in $requiredUserVariables) {
+    if (-not [Environment]::GetEnvironmentVariable($name,"Process")) {
+        $value=[Environment]::GetEnvironmentVariable($name,"User")
+        if ($value) { [Environment]::SetEnvironmentVariable($name,$value,"Process") }
+    }
 }
-if (-not $env:BACKUP_DIR) {
-    $env:BACKUP_DIR=[Environment]::GetEnvironmentVariable("BACKUP_DIR","User")
-}
+if (-not $env:DJANGO_DEBUG) { $env:DJANGO_DEBUG="0" }
 if (-not $env:BACKUP_DIR) { $env:BACKUP_DIR="C:\ProgramData\UniversityPurchase\Backups" }
 New-Item -ItemType Directory -Path $env:BACKUP_DIR -Force | Out-Null
 $python=Join-Path $ProjectPath ".venv\Scripts\python.exe"
