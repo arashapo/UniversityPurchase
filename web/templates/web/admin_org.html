@@ -63,7 +63,7 @@
   }
   async function loadAll() {
     const hid = h.value;
-    const units = list(await api(`/org/units/?hospital=${hid}`));
+    const units = list(await apiAll(`/org/units/?hospital=${hid}`));
     up.innerHTML = '<option value="">—</option>' + units.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
     mv.innerHTML = units.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
     units_.innerHTML = units.length ? `<table><tr><th>واحد</th><th>کد</th><th>والد</th></tr>` +
