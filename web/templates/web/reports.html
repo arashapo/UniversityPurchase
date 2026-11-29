@@ -22,7 +22,7 @@
 (async () => {
   const me = await requireLogin();
   if (!me) return;
-  const hs = await api('/org/hospitals/');
+  const hs = await apiAll('/org/hospitals/');
   h.innerHTML = '<option value="">همه (در محدوده شما)</option>' +
     (hs.data && (hs.data.results || hs.data) || []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
   const params = () => {
