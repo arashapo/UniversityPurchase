@@ -113,13 +113,15 @@ python serve.py
   .\scripts\install_daily_backup.ps1 -Time "02:00"
   ```
   ساعت قابل تغییر و بر اساس ساعت محلی سرور است. رایانه و سرویس PostgreSQL باید در زمان اجرا روشن باشند.
-- اجرای دستی:
+- برای اجرای دستی یا بازیابی، پس از ورود مجدد به Windows (تا متغیرهای کاربر بارگذاری شوند) از مسیر پروژه اجرا کنید:
   ```powershell
+  $env:BACKUP_DIR = "C:\ProgramData\UniversityPurchase\Backups"
   .\.venv\Scripts\python.exe manage.py backup_db
   ```
-- بازیابی، دیتابیس و فایل‌های رسانه‌ای فعلی را جایگزین می‌کند و فقط با تأیید صریح اجرا می‌شود:
+- پیش از بازیابی، سرویس وب برنامه را متوقف کنید. بازیابی، دیتابیس و فایل‌های رسانه‌ای فعلی را جایگزین می‌کند و فقط با تأیید صریح اجرا می‌شود:
   ```powershell
-  .\.venv\Scripts\python.exe manage.py restore_backup "UniversityPurchase_YYYYMMDD_HHMMSS.upbk" --confirm
+  $env:BACKUP_DIR = "C:\ProgramData\UniversityPurchase\Backups"
+  .\.venv\Scripts\python.exe manage.py restore_backup "UniversityPurchase_YYYYMMDD_HHMMSS_ffffff.upbk" --confirm
   ```
 - کلید رمزگذاری را جدا از سرور و پوشه پشتیبان در محل امن نگهداری کنید؛ در صورت گم‌شدن کلید، فایل‌ها بازیابی‌پذیر نیستند. نسخه‌های رمزگذاری‌شده را به دیسک یا سرور جداگانه نیز کپی کنید.
 - ابزارهای `pg_dump` و `pg_restore` باید در PATH باشند یا مسیر PostgreSQL bin در `PG_BIN` تنظیم شود. اسکریپت زمان‌بندی تنظیمات برنامه را از `.env` یا `config.env` نیز می‌خواند.
