@@ -148,7 +148,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["accounts.permissions.IsApprovedActiveUser"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
-    "DEFAULT_THROTTLE_RATES": {"password_recovery": "3/hour", "login_captcha": "30/hour"},
+    "DEFAULT_THROTTLE_RATES": {"password_recovery": "100/hour", "login_captcha": "1000/hour"},
 }
 
 MEDIA_ROOT = BASE_DIR / "media"
