@@ -7,7 +7,6 @@ from django.shortcuts import get_object_or_404
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -267,7 +266,7 @@ class PrintTemplateView(APIView):
 
 
 class PrintLogoView(APIView):
-    permission_classes = [IsApprovedActiveUser, IsPurchaserOrWarehouseKeeper]
+    permission_classes = [IsApprovedActiveUser, IsGeneralManager]
     parser_classes = [MultiPartParser]
 
     def post(self, request, hospital_id):
