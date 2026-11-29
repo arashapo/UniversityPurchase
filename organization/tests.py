@@ -115,6 +115,17 @@ class OrgTests(TestCase):
         )
         self.assertEqual(res.status_code, 400)
 
+    def test_inactive_user_cannot_be_assigned_as_local_manager(self):
+        inactive = self._user("1000000006")
+        inactive.is_active = False
+        inactive.save(update_fields=["is_active"])
+        self.client.force_authenticate(self.gm)
+        response = self.client.post(
+            "/api/org/local-managers/",
+            {"user": inactive.pk, "hospital": self.h1.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
     def test_deactivate_instead_of_delete(self):
         self.client.force_authenticate(self.gm)
         child = OrgUnit.objects.create(hospital=self.h1, parent=self.root1, name="ب", code="C3")
