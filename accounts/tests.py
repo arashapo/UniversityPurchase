@@ -209,3 +209,20 @@ class OnlineUsersTests(TestCase):
         res = api.get("/api/accounts/online-users/")
         self.assertEqual(res.status_code, 200)
         self.assertGreaterEqual(res.data["count"], 1)
+
+
+class UserManagerValidationTests(TestCase):
+    def test_create_user_validates_national_code(self):
+        from django.core.exceptions import ValidationError
+
+        with self.assertRaises(ValidationError):
+            User.objects.create_user(
+                national_code="123", password=PASSWORD, first_name="ن", last_name="ن",
+            )
+
+    def test_create_superuser_cannot_disable_staff_flags(self):
+        with self.assertRaises(ValueError):
+            User.objects.create_superuser(
+                national_code="8800000001", password=PASSWORD, first_name="م", last_name="ک",
+                is_staff=False,
+            )
