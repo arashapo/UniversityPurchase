@@ -113,9 +113,9 @@ python serve.py
 - نسخه‌ها به‌صورت پیش‌فرض ۳۰ روز نگهداری می‌شوند؛ پاک‌سازی نسخه‌های قدیمی فقط پس از تهیهٔ موفق پشتیبان انجام می‌شود.
 - برای زمان‌بندی روزانه در Windows PowerShell با دسترسی Administrator:
   ```powershell
-  .\scripts\install_daily_backup.ps1 -Time "02:00"
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install_daily_backup.ps1 -Time "02:00"
   ```
-  ساعت قابل تغییر و بر اساس ساعت محلی سرور است. رایانه و سرویس PostgreSQL باید در زمان اجرا روشن باشند.
+  ساعت قابل تغییر و بر اساس ساعت محلی سرور است. رایانه و سرویس PostgreSQL باید در زمان اجرا روشن باشند. برای بررسی وضعیت زمان‌بندی از `Get-ScheduledTask -TaskName "UniversityPurchase-DailyBackup"` و برای اجرای آزمایشی از `Start-ScheduledTask -TaskName "UniversityPurchase-DailyBackup"` استفاده کنید.
 - برای اجرای دستی یا بازیابی، پس از ورود مجدد به Windows (تا متغیرهای کاربر بارگذاری شوند) از مسیر پروژه اجرا کنید:
   ```powershell
   $env:BACKUP_DIR = "C:\ProgramData\UniversityPurchase\Backups"
