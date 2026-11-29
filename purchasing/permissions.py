@@ -16,4 +16,7 @@ def can_access_attachments(user, req):
         return True
     if req.requester_id == user.id:
         return True
-    return PurchaseApproval.objects.filter(request=req, approver=user).exists()
+    return (
+        PurchaseApproval.objects.filter(request=req, approver=user).exists()
+        or PurchaseApproval.objects.filter(request=req, referrals__expert=user).exists()
+    )
