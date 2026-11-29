@@ -67,6 +67,12 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
         )
         if user.approved_role == "purchaser" and user.hospital_id:
             visible |= Q(hospital_id=user.hospital_id, status="approved")
+        # Detail actions still fetch the object so service-layer rules can return
+        # a precise 403; list/retrieve remain restricted to the active step only.
+        if self.action in {"approve", "reject", "refer", "procurement"}:
+            visible |= Q(approvals__approver=user, approvals__cycle=F("cycle"))
+        if self.action == "answer_referral":
+            visible |= Q(approvals__referrals__expert=user)
         return qs.filter(visible).distinct().order_by("-created_at")
 
     def _respond(self, req):
