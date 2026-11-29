@@ -8,6 +8,7 @@ from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from notifications.services import notify
@@ -271,6 +272,8 @@ class ForgotPasswordView(APIView):
     """کاربر درخواست رمز موقت می‌دهد؛ مدیران محلی بیمارستانش مطلع می‌شوند. پاسخ همیشه یکسان است."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_recovery"
 
     def post(self, request):
         nc = str(request.data.get("national_code", "")).strip()
