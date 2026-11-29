@@ -79,6 +79,7 @@ def update_request(req, *, subject=None, description=None, unit=None, items=None
     if unit is not None:
         req.unit = unit
         req.hospital = unit.hospital
+        req.print_snapshot = template_snapshot(unit.hospital)
     req.save()
     if items is not None:
         _replace_items(req, items)
