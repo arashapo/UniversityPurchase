@@ -524,6 +524,12 @@ class AttachmentTests(TestCase):
         self.assertEqual(c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
         self.assertEqual(c.get(f"/api/purchasing/attachments/{att_id}/").status_code, 200)
         self.assertEqual(c.delete(f"/api/purchasing/attachments/{att_id}/").status_code, 403)
+        future = APIClient()
+        future.force_authenticate(self.future_approver)
+        self.assertEqual(future.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 403)
+        self.assertEqual(self._act(self.approver, self.req["id"], "approve").status_code, 200)
+        self.assertEqual(c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 403)
+        self.assertEqual(future.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
         self.assertEqual(self.client.delete(f"/api/purchasing/attachments/{att_id}/").status_code, 204)
 
     def test_attachment_file_is_removed_when_request_is_deleted(self):
