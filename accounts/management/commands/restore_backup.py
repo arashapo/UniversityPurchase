@@ -89,7 +89,8 @@ class Command(BaseCommand):
                     if had_old and old.exists(): os.replace(old,media_root)
                     raise CommandError(f"بازیابی دیتابیس ناموفق بود: {(exc.stderr or '')[-2000:]}") from exc
                 except OSError:
-                    if had_old and old.exists() and not media_root.exists(): os.replace(old,media_root)
+                    if media_root.exists(): shutil.rmtree(media_root,ignore_errors=True)
+                    if had_old and old.exists(): os.replace(old,media_root)
                     raise
             self.stdout.write(self.style.SUCCESS("بازیابی پایگاه داده و فایل‌های رسانه‌ای انجام شد."))
         except (OSError,tarfile.TarError,zipfile.BadZipFile) as exc:
