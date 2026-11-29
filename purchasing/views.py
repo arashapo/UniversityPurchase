@@ -273,8 +273,15 @@ class PrintLogoView(APIView):
             ext = ".jpg"
         else:
             raise ValidationError({"logo": "فقط فایل PNG یا JPG مجاز است."})
+        old_logo_name = tpl.logo.name
+        logo_storage = tpl.logo.storage
         stamp = dj_timezone.now().strftime("%Y%m%d%H%M%S")
         tpl.logo.save(f"{tpl.hospital_id}-{stamp}{ext}", ContentFile(data), save=True)
+        if old_logo_name and old_logo_name != tpl.logo.name:
+            try:
+                logo_storage.delete(old_logo_name)
+            except OSError:
+                pass
         return Response({"detail": "لوگو ثبت شد.", "has_logo": True})
 
 
