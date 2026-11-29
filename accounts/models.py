@@ -8,7 +8,8 @@ from django.utils import timezone
 
 
 def validate_national_code(value):
-    if not re.fullmatch(r"\d{10}", value or ""):
+    value = str(value or "")
+    if not re.fullmatch(r"\d{10}", value):
         raise ValidationError("کد ملی باید ۱۰ رقم باشد.")
 
 
@@ -32,6 +33,8 @@ class UserManager(BaseUserManager):
         if extra_fields["is_superuser"] is not True:
             raise ValueError("مدیر کل باید is_superuser=True داشته باشد.")
         extra_fields.setdefault("is_general_manager", True)
+        if extra_fields["is_general_manager"] is not True:
+            raise ValueError("مدیر کل باید is_general_manager=True داشته باشد.")
         extra_fields.setdefault("approval_status", "approved")
         return self.create_user(national_code, password, **extra_fields)
 
