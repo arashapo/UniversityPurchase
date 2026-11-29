@@ -60,7 +60,7 @@ class Command(BaseCommand):
                      "--host",str(db.get("HOST") or "localhost"),"--port",str(db.get("PORT") or "5432"),
                      "--username",str(db.get("USER") or ""),str(db["NAME"])]
                 subprocess.run(cmd,env=_database_env(),check=True,capture_output=True,text=True)
-                media_root=Path(settings.MEDIA_ROOT)
+                media_root=Path(settings.MEDIA_ROOT).resolve()
                 with tarfile.open(media_tar,"w:gz") as tar:
                     if media_root.exists():
                         if any(item.is_symlink() for item in media_root.rglob("*")):
