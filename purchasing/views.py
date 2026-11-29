@@ -209,7 +209,10 @@ class ApprovalSignatureView(APIView):
         name = appr.signature.name.lower()
         content_type = "image/jpeg" if name.endswith((".jpg", ".jpeg")) else "image/png"
         try:
-            return FileResponse(appr.signature.open("rb"), content_type=content_type)
+            response = FileResponse(appr.signature.open("rb"), content_type=content_type)
+            response["Cache-Control"] = "no-store"
+            response["X-Content-Type-Options"] = "nosniff"
+            return response
         except OSError:
             # مسیر در دیتابیس ثبت شده ولی فایل روی دیسک نیست؛ ۵۰۰ ایجاد نمی‌شود.
             raise Http404
