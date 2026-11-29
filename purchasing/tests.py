@@ -147,6 +147,37 @@ class PurchaseTests(TestCase):
         self.assertTrue(PurchaseApproval.objects.filter(request_id=pk, order=0, approver=self.user, status="approved").exists())
         self.assertEqual(PurchaseApproval.objects.filter(request_id=pk, status="approved").count(), 7)
 
+    def test_inactive_expert_is_rejected_and_old_referral_expires_after_resubmit(self):
+        from .models import ExpertReferral
+
+        child = OrgUnit.objects.create(hospital=self.h, parent=self.unit, name="واحد تخصصی", code="EX1")
+        approver = self.approvers[0]
+        add_membership(user=approver, unit=self.unit, is_primary=True)
+        expert = User.objects.create_user(
+            national_code="5000000099", password=PASSWORD, first_name="ک", last_name="ت",
+            hospital=self.h, approval_status="approved",
+        )
+        add_membership(user=expert, unit=child, is_primary=True)
+        expert.is_active = False
+        expert.save(update_fields=["is_active"])
+        pk = self._ready()
+        response = self._act(approver, pk, "refer", {"expert": expert.pk, "note": "بررسی"})
+        self.assertEqual(response.status_code, 400)
+        expert.is_active = True
+        expert.save(update_fields=["is_active"])
+        response = self._act(approver, pk, "refer", {"expert": expert.pk, "note": "بررسی"})
+        self.assertEqual(response.status_code, 200, response.data)
+        referral = ExpertReferral.objects.get(expert=expert)
+        self.assertEqual(self._act(approver, pk, "reject", {"reason": "نیاز به اصلاح"}).status_code, 200)
+        self.client.force_login(self.user)
+        self.assertEqual(self._submit(pk).status_code, 200)
+        self.client.force_login(expert)
+        response = self.client.post(
+            f"/api/purchasing/requests/{pk}/answer-referral/",
+            {"referral": referral.pk, "opinion": "نظر کارشناسی"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
     def test_out_of_turn_approver_is_blocked(self):
         pk = self._ready()
         self.assertEqual(self._act(self.approvers[2], pk, "approve").status_code, 403)
