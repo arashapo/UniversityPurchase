@@ -137,7 +137,11 @@ class AccountTests(TestCase):
         temp = res.data["temporary_password"]
 
         user_client = APIClient()
-        self.assertEqual(user_client.post("/api/accounts/login/", {"national_code": "3000000003", "password": temp}, format="json").status_code, 200)
+        self.assertEqual(user_client.get("/api/accounts/captcha/").status_code, 200)
+        captcha_answer = user_client.session["login_captcha_answer"]
+        self.assertEqual(user_client.post("/api/accounts/login/", {
+            "national_code": "3000000003", "password": temp, "captcha_answer": captcha_answer
+        }, format="json").status_code, 200)
         self.assertEqual(user_client.get("/api/org/hospitals/").status_code, 403)
         self.assertEqual(user_client.get("/api/accounts/me/").status_code, 200)
         res = user_client.post("/api/accounts/change-password/", {"old_password": temp, "new_password": "Another-pass-456"}, format="json")
@@ -205,9 +209,15 @@ class AuditLogTests(TestCase):
             approval_status="approved",
         )
         c = Client()
-        c.post("/api/accounts/login/", {"national_code": "6000000001", "password": PASSWORD}, content_type="application/json")
+        c.get("/api/accounts/captcha/")
+        captcha_answer = c.session["login_captcha_answer"]
+        c.post("/api/accounts/login/", {"national_code": "6000000001", "password": PASSWORD,
+                                        "captcha_answer": captcha_answer}, content_type="application/json")
         self.assertTrue(AuditLog.objects.filter(action="login_success", user=gm).exists())
-        c.post("/api/accounts/login/", {"national_code": "6000000002", "password": "wrong"}, content_type="application/json")
+        c.get("/api/accounts/captcha/")
+        captcha_answer = c.session["login_captcha_answer"]
+        c.post("/api/accounts/login/", {"national_code": "6000000002", "password": "wrong",
+                                        "captcha_answer": captcha_answer}, content_type="application/json")
         self.assertTrue(AuditLog.objects.filter(action="login_failed").exists())
 
         api = APIClient()
