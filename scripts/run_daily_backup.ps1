@@ -17,6 +17,12 @@ foreach ($file in @(".env","config.env")) {
         }
     }
 }
+if (-not $env:BACKUP_ENCRYPTION_KEY) {
+    $env:BACKUP_ENCRYPTION_KEY=[Environment]::GetEnvironmentVariable("BACKUP_ENCRYPTION_KEY","User")
+}
+if (-not $env:BACKUP_DIR) {
+    $env:BACKUP_DIR=[Environment]::GetEnvironmentVariable("BACKUP_DIR","User")
+}
 if (-not $env:BACKUP_DIR) { $env:BACKUP_DIR="C:\ProgramData\UniversityPurchase\Backups" }
 New-Item -ItemType Directory -Path $env:BACKUP_DIR -Force | Out-Null
 $python=Join-Path $ProjectPath ".venv\Scripts\python.exe"
