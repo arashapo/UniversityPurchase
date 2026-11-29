@@ -460,7 +460,8 @@ class AttachmentTests(TestCase):
         attachment = PurchaseAttachment.objects.get(pk=res.data["id"])
         stored_name = attachment.file.name
         storage = attachment.file.storage
-        response = self.client.delete(f"/api/purchasing/requests/{self.req['id']}/")
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.delete(f"/api/purchasing/requests/{self.req['id']}/")
         self.assertEqual(response.status_code, 204)
         self.assertFalse(storage.exists(stored_name))
     def test_rejects_disguised_and_oversized_file(self):
