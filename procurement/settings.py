@@ -36,8 +36,8 @@ _env_hosts = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").spli
 if _env_hosts:
     ALLOWED_HOSTS = _env_hosts
 elif DEBUG:
-    # فقط در حالت توسعه، مجاز به localhost است.
-    ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+    # در حالت توسعه، IPهای محلی برای آزمایش از دستگاه‌های شبکه مجازند.
+    ALLOWED_HOSTS = sorted(_local_ips())
 else:
     # در حالت عملیاتی ["*"] ممنوع است. DJANGO_ALLOWED_HOSTS الزامی است.
     raise RuntimeError("در حالت عملیاتی باید DJANGO_ALLOWED_HOSTS تنظیم شود.")
