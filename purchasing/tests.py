@@ -224,6 +224,10 @@ class PrintTests(TestCase):
             national_code="6000000002", password=PASSWORD, first_name="م", last_name="ل",
             approval_status="approved",
         )
+        self.gm = User.objects.create_user(
+            national_code="6000000004", password=PASSWORD, first_name="مدیر", last_name="کل",
+            is_general_manager=True, approval_status="approved",
+        )
         HospitalRole.objects.create(user=self.lm, hospital=self.h)
         self.buyer = User.objects.create_user(
             national_code="6000000003", password=PASSWORD, first_name="ک", last_name="پ",
@@ -248,24 +252,30 @@ class PrintTests(TestCase):
         self.assertEqual(self.client.post(f"/api/purchasing/requests/{pk}/submit/").status_code, 200)
         return pk
 
-    def test_only_purchaser_edits_own_hospital_template(self):
+    def test_only_general_manager_can_edit_any_hospital_template(self):
         self.client.force_login(self.lm)
-        res = self.client.put(f"/api/purchasing/print-templates/{self.h.pk}/", {"hospital_name": "x"}, format="json")
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(self.client.put(
+            f"/api/purchasing/print-templates/{self.h.pk}/", {"hospital_name": "x"}, format="json"
+        ).status_code, 403)
         self.client.force_login(self.buyer)
-        res = self.client.put(f"/api/purchasing/print-templates/{self.h.pk}/",
-                              {"hospital_name": "بیمارستان نمونه", "store_title": "انبار"}, format="json")
-        self.assertEqual(res.status_code, 200)
-        res = self.client.put(f"/api/purchasing/print-templates/{self.h2.pk}/",
-                              {"hospital_name": "x"}, format="json")
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(self.client.put(
+            f"/api/purchasing/print-templates/{self.h.pk}/", {"hospital_name": "x"}, format="json"
+        ).status_code, 403)
+        self.client.force_login(self.gm)
+        self.assertEqual(self.client.put(
+            f"/api/purchasing/print-templates/{self.h.pk}/",
+            {"hospital_name": "بیمارستان نمونه", "store_title": "انبار"}, format="json"
+        ).status_code, 200)
+        self.assertEqual(self.client.put(
+            f"/api/purchasing/print-templates/{self.h2.pk}/", {"hospital_name": "بیمارستان دوم"}, format="json"
+        ).status_code, 200)
 
-    def test_print_uses_template_at_submit_time(self):
-        self.client.force_login(self.buyer)
+    def test_print_uses_template_at_request_creation_time(self):
+        self.client.force_login(self.gm)
         self.client.put(f"/api/purchasing/print-templates/{self.h.pk}/",
                         {"hospital_name": "بیمارستان اول"}, format="json")
         pk = self._submitted()
-        self.client.force_login(self.buyer)
+        self.client.force_login(self.gm)
         self.client.put(f"/api/purchasing/print-templates/{self.h.pk}/",
                         {"hospital_name": "بیمارستان دوم", "accounting_title": "حسابداری جدید"}, format="json")
         self.client.force_login(self.lm)
@@ -279,11 +289,12 @@ class PrintTests(TestCase):
 
     def test_logo_upload_appears_on_print(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
-        self.client.force_login(self.buyer)
+        self.client.force_login(self.gm)
         logo = SimpleUploadedFile("logo.png", PNG, content_type="image/png")
         res = self.client.post(f"/api/purchasing/print-templates/{self.h.pk}/logo/", {"logo": logo}, format="multipart")
         self.assertEqual(res.status_code, 200, res.data)
         pk = self._submitted()
+        self.client.force_login(self.lm)
         html = self.client.get(f"/api/purchasing/requests/{pk}/print/").content.decode()
         self.assertIn("data:image/png;base64,", html)
 
