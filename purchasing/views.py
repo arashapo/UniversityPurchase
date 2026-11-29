@@ -211,15 +211,20 @@ class ApprovalSignatureView(APIView):
     permission_classes = [IsApprovedActiveUser]
 
     def _can_view(self, user, req):
-        current_approver_id = (
+        current_order = (
             req.approvals.filter(cycle=req.cycle, status=PurchaseApproval.Status.PENDING)
-            .order_by("order").values_list("approver_id", flat=True).first()
+            .order_by("order").values_list("order", flat=True).first()
+        )
+        approver_qs = req.approvals.filter(cycle=req.cycle, approver=user)
+        approver_can_view = (
+            approver_qs.exists() if req.status == PurchaseRequest.Status.APPROVED
+            else current_order is not None and approver_qs.filter(order__lte=current_order).exists()
         )
         return (
             is_general_manager(user)
             or req.requester_id == user.id
             or req.hospital_id in managed_hospital_ids(user)
-            or current_approver_id == user.id
+            or approver_can_view
             or req.approvals.filter(cycle=req.cycle, referrals__expert=user).exists()
             or (
                 req.status == PurchaseRequest.Status.APPROVED
