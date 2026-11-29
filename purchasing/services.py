@@ -61,6 +61,7 @@ def create_request(*, requester, unit, subject, description, items):
     req = PurchaseRequest.objects.create(
         hospital=unit.hospital, requester=requester, unit=unit,
         subject=subject, description=description,
+        print_snapshot=template_snapshot(unit.hospital),
     )
     _replace_items(req, items)
     return req
@@ -110,7 +111,8 @@ def submit_request(req):
         raise ValidationError({"detail": "همهٔ تأییدکنندگان گردش باید فعال، تأییدشده و دارای فایل امضای معتبر باشند."})
     if req.status == Status.DRAFT:
         req.number = next_request_number(req.hospital)
-        req.print_snapshot = template_snapshot(req.hospital)
+        if not req.print_snapshot:
+            req.print_snapshot = template_snapshot(req.hospital)
     if not req.requester.has_valid_signature():
         raise ValidationError({"detail": "فایل امضای شما در سامانه پیدا نشد. لطفاً برای ادامه کار، امضای خود را مجدداً ثبت کنید."})
     now = timezone.now()
