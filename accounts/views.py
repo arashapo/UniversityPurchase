@@ -220,6 +220,7 @@ class SignatureView(APIView):
             # مسیر در دیتابیس ثبت شده ولی فایل روی دیسک نیست؛ ۵۰۰ ایجاد نمی‌شود.
             raise Http404
         resp["Cache-Control"] = "no-store"
+        resp["X-Content-Type-Options"] = "nosniff"
         return resp
 
     def post(self, request):
