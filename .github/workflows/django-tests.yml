@@ -22,6 +22,10 @@ jobs:
         env:
           DJANGO_SETTINGS_MODULE: procurement.test_settings
         run: python manage.py check
+      - name: Check for missing migrations
+        env:
+          DJANGO_SETTINGS_MODULE: procurement.test_settings
+        run: python manage.py makemigrations --check --dry-run
       - name: Run test suite
         env:
           DJANGO_SETTINGS_MODULE: procurement.test_settings
