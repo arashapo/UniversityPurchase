@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 
 from accounts.permissions import IsApprovedActiveUser, IsLocalManagerOrGeneralManager
 from organization.models import Hospital, UnitMembership
+from organization.permissions import IsGeneralManager
 from organization.scope import can_manage_hospital, is_general_manager, managed_hospital_ids
 
 from . import printing, reports, services
@@ -245,25 +246,14 @@ _JPEG_MAGIC = b"\xff\xd8\xff"
 _MAX_LOGO_BYTES = 300 * 1024
 
 
-class IsPurchaserOrWarehouseKeeper(BasePermission):
-    """قالب چاپ فقط برای کارپرداز و انباردار تأییدشده است."""
-
-    message = "فقط کارپرداز و انباردار به قالب چاپ دسترسی دارند."
-
-    def has_permission(self, request, view):
-        return request.user.approved_role in ("purchaser", "warehouse_keeper")
-
-
 def _template_for(request, hospital_id):
     hospital = get_object_or_404(Hospital, pk=hospital_id)
-    if request.user.hospital_id != hospital.pk:
-        raise PermissionDenied("این بیمارستان در محدوده دسترسی شما نیست.")
     tpl, _ = PrintTemplate.objects.get_or_create(hospital=hospital)
     return tpl
 
 
 class PrintTemplateView(APIView):
-    permission_classes = [IsApprovedActiveUser, IsPurchaserOrWarehouseKeeper]
+    permission_classes = [IsApprovedActiveUser, IsGeneralManager]
 
     def get(self, request, hospital_id):
         return Response(PrintTemplateSerializer(_template_for(request, hospital_id)).data)
