@@ -1,7 +1,7 @@
 from django.core.files.base import ContentFile
 from django.utils import timezone as dj_timezone
 from rest_framework.parsers import MultiPartParser
-from django.db.models import Q
+from django.db.models import F, OuterRef, Q, Subquery
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets
@@ -47,11 +47,23 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
         qs = PurchaseRequest.objects.select_related("hospital", "unit", "requester").prefetch_related("items")
         if is_general_manager(user):
             return qs.order_by("-created_at")
+        first_pending_order = Subquery(
+            PurchaseApproval.objects.filter(
+                request_id=OuterRef("pk"),
+                cycle=OuterRef("cycle"),
+                status=PurchaseApproval.Status.PENDING,
+            ).order_by("order").values("order")[:1]
+        )
         visible = (
             Q(requester=user)
             | Q(hospital_id__in=managed_hospital_ids(user))
-            | Q(approvals__approver=user)
-            | Q(approvals__referrals__expert=user)
+            | Q(
+                approvals__approver=user,
+                approvals__cycle=F("cycle"),
+                approvals__status=PurchaseApproval.Status.PENDING,
+                approvals__order=first_pending_order,
+            )
+            | Q(approvals__referrals__expert=user, approvals__cycle=F("cycle"))
         )
         if user.approved_role == "purchaser" and user.hospital_id:
             visible |= Q(hospital_id=user.hospital_id, status="approved")
@@ -194,12 +206,21 @@ class ApprovalSignatureView(APIView):
     permission_classes = [IsApprovedActiveUser]
 
     def _can_view(self, user, req):
+        current_approver_id = (
+            req.approvals.filter(cycle=req.cycle, status=PurchaseApproval.Status.PENDING)
+            .order_by("order").values_list("approver_id", flat=True).first()
+        )
         return (
             is_general_manager(user)
             or req.requester_id == user.id
             or req.hospital_id in managed_hospital_ids(user)
-            or req.approvals.filter(approver=user).exists()
-            or req.approvals.filter(referrals__expert=user).exists()
+            or current_approver_id == user.id
+            or req.approvals.filter(cycle=req.cycle, referrals__expert=user).exists()
+            or (
+                req.status == PurchaseRequest.Status.APPROVED
+                and user.approved_role == "purchaser"
+                and user.hospital_id == req.hospital_id
+            )
         )
 
     def get(self, request, pk):
