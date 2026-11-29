@@ -90,6 +90,13 @@ class PurchaseTests(TestCase):
         pk = self._create().data["id"]
         self.assertEqual(self._submit(pk).status_code, 400)
 
+    def test_submit_rejects_inactive_or_unsigned_approver(self):
+        pk = self._create().data["id"]
+        self.approvers[0].is_active = False
+        self.approvers[0].save(update_fields=["is_active"])
+        response = self._submit(pk)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("تأییدکنندگان", response.data["detail"])
     def test_submit_assigns_number_and_locks_edit(self):
         res = self._create()
         self.assertEqual(res.status_code, 201, res.data)
