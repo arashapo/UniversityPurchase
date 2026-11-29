@@ -21,10 +21,22 @@ class ExpertListTests(TestCase):
 
 
 class ForgotPasswordTests(TestCase):
-    def test_forgot_password_answers_same_for_unknown_code(self):
-        res = Client().post("/api/accounts/forgot-password/", {"national_code": "1234567890"}, content_type="application/json")
-        self.assertEqual(res.status_code, 200)
-        self.assertIn("detail", res.json())
+    def test_forgot_password_answers_same_for_unknown_code_and_is_throttled(self):
+        client = Client()
+        for _ in range(3):
+            res = client.post(
+                "/api/accounts/forgot-password/",
+                {"national_code": "1234567890"},
+                content_type="application/json",
+            )
+            self.assertEqual(res.status_code, 200)
+            self.assertIn("detail", res.json())
+        res = client.post(
+            "/api/accounts/forgot-password/",
+            {"national_code": "1234567890"},
+            content_type="application/json",
+        )
+        self.assertEqual(res.status_code, 429)
 
 
 class AppearanceTests(TestCase):
