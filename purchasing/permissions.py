@@ -1,6 +1,6 @@
 from rest_framework.exceptions import PermissionDenied
 
-from organization.scope import is_general_manager
+from organization.scope import is_general_manager, managed_hospital_ids
 
 
 def ensure_owner_or_gm(user, req):
@@ -16,7 +16,7 @@ def can_access_attachments(user, req):
         return True
     if req.requester_id == user.id:
         return True
-    if req.hospital_id in __import__("organization.scope", fromlist=["managed_hospital_ids"]).managed_hospital_ids(user):
+    if req.hospital_id in managed_hospital_ids(user):
         return True
     if (
         req.status == "approved"
