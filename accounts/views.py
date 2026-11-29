@@ -55,7 +55,7 @@ class LoginView(APIView):
             ser.validated_data["national_code"], ser.validated_data["password"]
         )
         if error:
-            log_action(None, "login_failed", f"کد ملی: {ser.validated_data['national_code']}", request)
+            log_action(None, "login_failed", "تلاش برای ورود ناموفق", request)
             return Response({"detail": error}, status=status_code)
         auth_login(request, user)
         log_action(user, "login_success", "", request)
@@ -182,7 +182,12 @@ class UserManagementViewSet(
 
     @action(detail=True, methods=["post"], url_path="reset-password")
     def reset_password(self, request, pk=None):
-        temp = services.reset_password(self.get_object())
+        target = self.get_object()
+        temp = services.reset_password(target)
+        log_action(
+            request.user, "password_reset",
+            f"بازنشانی رمز کاربر با شناسه {target.pk}", request,
+        )
         return Response({
             "detail": "رمز موقت ساخته شد. کاربر باید در اولین ورود آن را تغییر دهد.",
             "temporary_password": temp,
