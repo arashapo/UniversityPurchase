@@ -54,15 +54,14 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
                 status=PurchaseApproval.Status.PENDING,
             ).order_by("order").values("order")[:1]
         )
+        approver_access = (
+            Q(approvals__approver=user, approvals__cycle=F("cycle"))
+            & (Q(status=PurchaseRequest.Status.APPROVED) | Q(approvals__order__lte=first_pending_order))
+        )
         visible = (
             Q(requester=user)
             | Q(hospital_id__in=managed_hospital_ids(user))
-            | Q(
-                approvals__approver=user,
-                approvals__cycle=F("cycle"),
-                approvals__status=PurchaseApproval.Status.PENDING,
-                approvals__order=first_pending_order,
-            )
+            | approver_access
             | Q(approvals__referrals__expert=user, approvals__cycle=F("cycle"))
         )
         if user.approved_role == "purchaser" and user.hospital_id:
