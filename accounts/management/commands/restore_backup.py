@@ -43,12 +43,19 @@ class Command(BaseCommand):
     def handle(self,*args,**options):
         if not options["confirm"]:
             raise CommandError("بازیابی داده‌های فعلی را جایگزین می‌کند؛ برای ادامه --confirm را وارد کنید.")
-        root=Path(os.environ.get("BACKUP_DIR",settings.BASE_DIR/"backups_data")).resolve()
+        roots=[Path(os.environ.get("BACKUP_DIR",settings.BASE_DIR/"backups_data")).resolve()]
+        offsite=os.environ.get("BACKUP_OFFSITE_DIR","").strip()
+        if offsite:
+            offsite_root=Path(offsite).resolve()
+            if offsite_root not in roots: roots.append(offsite_root)
         candidate=Path(options["backup_file"])
-        if not candidate.is_absolute(): candidate=root/candidate
-        candidate=candidate.resolve()
-        try: candidate.relative_to(root)
-        except ValueError as exc: raise CommandError("فایل بازیابی باید داخل BACKUP_DIR باشد.") from exc
+        if not candidate.is_absolute():
+            matches=[(root/candidate).resolve() for root in roots if (root/candidate).is_file()]
+            candidate=matches[0] if matches else (roots[0]/candidate).resolve()
+        else:
+            candidate=candidate.resolve()
+        if not any(candidate.is_relative_to(root) for root in roots):
+            raise CommandError("فایل بازیابی باید داخل BACKUP_DIR یا BACKUP_OFFSITE_DIR باشد.")
         if not candidate.is_file() or candidate.suffix.lower()!=".upbk":
             raise CommandError("فایل پشتیبان معتبر پیدا نشد.")
         try: key=load_backup_key()
