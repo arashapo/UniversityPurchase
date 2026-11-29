@@ -56,7 +56,7 @@
   else addHospitalToggle.style.display = 'inline-flex';
   const list = (r) => (r.data && (r.data.results || r.data)) || [];
   async function loadHospitals(selectedId = null) {
-    const hs = list(await api('/org/hospitals/'));
+    const hs = list(await apiAll('/org/hospitals/'));
     h.innerHTML = hs.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
     if (selectedId !== null && hs.some(x => String(x.id) === String(selectedId))) h.value = String(selectedId);
     await loadAll();
