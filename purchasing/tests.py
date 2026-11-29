@@ -470,6 +470,7 @@ class AttachmentTests(TestCase):
         self.assertEqual(c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
         self.assertEqual(c.get(f"/api/purchasing/attachments/{att_id}/").status_code, 200)
         self.assertEqual(c.delete(f"/api/purchasing/attachments/{att_id}/").status_code, 403)
+
     def test_max_ten_attachments(self):
         for i in range(10):
             self.assertEqual(self._upload(self.client, name=f"f{i}.png").status_code, 201)
