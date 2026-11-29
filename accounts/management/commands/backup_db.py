@@ -72,11 +72,25 @@ class Command(BaseCommand):
                     z.writestr("manifest.json",json.dumps(manifest,ensure_ascii=False))
                 encrypt_file(archive_path,encrypted,key)
                 os.replace(encrypted,final)
+
+            offsite_value=os.environ.get("BACKUP_OFFSITE_DIR","").strip()
+            if offsite_value:
+                offsite_dir=Path(offsite_value).resolve()
+                if offsite_dir != backup_dir:
+                    try:
+                        offsite_dir.mkdir(parents=True,exist_ok=True)
+                        offsite_tmp=offsite_dir/(final.name+".tmp")
+                        shutil.copy2(final,offsite_tmp)
+                        os.replace(offsite_tmp,offsite_dir/final.name)
+                    except OSError as exc:
+                        raise CommandError(f"پشتیبان محلی ساخته شد اما کپی در مسیر دوم ناموفق بود: {exc}") from exc
+
             cutoff=datetime.now().timestamp()-days*86400
-            for old in backup_dir.glob("UniversityPurchase_*.upbk"):
-                try:
-                    if old.stat().st_mtime<cutoff: old.unlink()
-                except OSError as exc: self.stderr.write(f"حذف نسخه قدیمی ناموفق بود: {old.name}: {exc}")
+            for folder in [backup_dir] + ([offsite_dir] if offsite_value and offsite_dir != backup_dir else []):
+                for old in folder.glob("UniversityPurchase_*.upbk"):
+                    try:
+                        if old.stat().st_mtime<cutoff: old.unlink()
+                    except OSError as exc: self.stderr.write(f"حذف نسخه قدیمی ناموفق بود: {old.name}: {exc}")
             self.stdout.write(self.style.SUCCESS(f"پشتیبان رمزگذاری‌شده ساخته شد: {final}"))
         except subprocess.CalledProcessError as exc:
             raise CommandError(f"اجرای pg_dump ناموفق بود: {(exc.stderr or '')[-1500:]}") from exc
