@@ -97,6 +97,17 @@ class PurchaseTests(TestCase):
         response = self._submit(pk)
         self.assertEqual(response.status_code, 400)
         self.assertIn("تأییدکنندگان", response.data["detail"])
+    def test_approver_only_sees_request_at_their_current_step(self):
+        pk = self._ready()
+        first = APIClient()
+        first.force_authenticate(self.approvers[0])
+        self.assertEqual(first.get(f"/api/purchasing/requests/{pk}/").status_code, 200)
+        second = APIClient()
+        second.force_authenticate(self.approvers[1])
+        self.assertEqual(second.get(f"/api/purchasing/requests/{pk}/").status_code, 404)
+        self.assertEqual(self._act(self.approvers[0], pk, "approve").status_code, 200)
+        self.assertEqual(first.get(f"/api/purchasing/requests/{pk}/").status_code, 404)
+        self.assertEqual(second.get(f"/api/purchasing/requests/{pk}/").status_code, 200)
     def test_submit_assigns_number_and_locks_edit(self):
         res = self._create()
         self.assertEqual(res.status_code, 201, res.data)
