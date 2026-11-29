@@ -12,7 +12,7 @@ urlpatterns = [
     path("api/notifications/", include("notifications.urls")),
 ]
 
-# در حالت توسعه و شبکه محلی، فایل‌های استاتیک و media را serve کن
+# در حالت توسعه فقط فایل‌های استاتیک عمومی serve می‌شوند.
+# فایل‌های media شامل امضاها و ضمائم هستند و باید فقط از endpointهای کنترل‌شده عبور کنند.
 if settings.DEBUG:
-    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT if hasattr(settings, "STATIC_ROOT") else None)
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
