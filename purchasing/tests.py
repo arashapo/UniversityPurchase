@@ -381,6 +381,26 @@ class ReportTests(TestCase):
         self.assertIn("spreadsheetml", res["Content-Type"])
         self.assertTrue(res.content.startswith(b"PK"))
 
+    def test_excel_export_escapes_formula_like_user_text(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+
+        req = PurchaseRequest.objects.get(requester=self.req1)
+        req.subject = chr(61) + "1+1"
+        req.save(update_fields=["subject"])
+        self.client.force_login(self.gm)
+        response = self.client.get("/api/purchasing/reports/export/")
+        workbook = load_workbook(BytesIO(response.content), data_only=False)
+        cell = workbook.active["F2"]
+        self.assertEqual(cell.value, chr(39) + chr(61) + "1+1")
+        self.assertNotEqual(cell.data_type, "f")
+
+    def test_reversed_date_range_is_rejected(self):
+        self.client.force_login(self.gm)
+        response = self.client.get(
+            "/api/purchasing/reports/summary/?from=1405/08/25&to=1405/08/24"
+        )
+        self.assertEqual(response.status_code, 400)
     def test_bad_date_is_rejected(self):
         self.client.force_login(self.gm)
         self.assertEqual(self.client.get("/api/purchasing/reports/summary/?from=2026-11-15").status_code, 400)
