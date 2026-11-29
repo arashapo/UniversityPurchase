@@ -43,8 +43,6 @@ class User(AbstractBaseUser, PermissionsMixin):
     class RequestedRole(models.TextChoices):
         PURCHASER = "purchaser", "کارپرداز"
         NORMAL_USER = "normal_user", "کاربر عادی"
-        MANAGER = "manager", "مدیر"
-        WAREHOUSE_KEEPER = "warehouse_keeper", "انباردار"
 
     class ApprovalStatus(models.TextChoices):
         PENDING = "pending", "در انتظار تأیید"
