@@ -453,6 +453,16 @@ class AttachmentTests(TestCase):
         self.assertEqual(c.delete(f"/api/purchasing/attachments/{att_id}/").status_code, 403)
         self.assertEqual(self.client.delete(f"/api/purchasing/attachments/{att_id}/").status_code, 204)
 
+    def test_attachment_file_is_removed_when_request_is_deleted(self):
+        from .models import PurchaseAttachment
+
+        res = self._upload(self.client)
+        attachment = PurchaseAttachment.objects.get(pk=res.data["id"])
+        stored_name = attachment.file.name
+        storage = attachment.file.storage
+        response = self.client.delete(f"/api/purchasing/requests/{self.req['id']}/")
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(storage.exists(stored_name))
     def test_rejects_disguised_and_oversized_file(self):
         res = self._upload(self.client, content=b"not a real png", name="fake.png")
         self.assertEqual(res.status_code, 400)
