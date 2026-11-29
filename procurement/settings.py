@@ -4,8 +4,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECRET_KEY: هیچ مقدار پیش‌فرض ضعیف (dev-only-change-me) وجود ندارد.
-# کلید فقط از متغیر محیطی DJANGO_SECRET_KEY خوانده می‌شود و کد یا گزارش نمایش داده نمی‌شود.
+# SECRET_KEY از متغیر محیطی خوانده می‌شود و در همه حالت‌ها الزامی است.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
     raise RuntimeError("متغیر DJANGO_SECRET_KEY باید تنظیم شود.")
@@ -151,5 +150,3 @@ REST_FRAMEWORK = {
 MEDIA_ROOT = BASE_DIR / "media"
 MEDIA_URL = "/media/"
 
-BACKUP_DIR = Path(os.environ.get("BACKUP_DIR", BASE_DIR / "backups"))
-BACKUP_RETENTION_DAYS = 30
