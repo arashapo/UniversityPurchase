@@ -13,7 +13,7 @@ def load_backup_key():
     if not value:
         raise ValueError("متغیر BACKUP_ENCRYPTION_KEY تنظیم نشده است.")
     try:
-        key=base64.urlsafe_b64decode(value+"="*(-len(value)%4))
+        key=base64.b64decode(value+"="*(-len(value)%4),altchars=b"-_",validate=True)
     except Exception as exc:
         raise ValueError("کلید رمزگذاری پشتیبان معتبر نیست.") from exc
     if len(key)!=32:
