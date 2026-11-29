@@ -452,6 +452,24 @@ class AttachmentTests(TestCase):
         res = self._upload(self.client, content=b"MZ" + b"0" * 10, name="virus.exe")
         self.assertEqual(res.status_code, 400)
 
+    def test_referred_expert_can_access_attachments(self):
+        from .models import ExpertReferral, PurchaseApproval
+
+        res = self._upload(self.client)
+        att_id = res.data["id"]
+        expert = User.objects.create_user(
+            national_code="5000000004", password=PASSWORD, first_name="ک", last_name="ت",
+            hospital=self.h, approval_status="approved",
+        )
+        approval = PurchaseApproval.objects.create(
+            request_id=self.req["id"], cycle=1, order=1, approver=self.approver,
+        )
+        ExpertReferral.objects.create(approval=approval, expert=expert, referred_by=self.approver)
+        c = APIClient()
+        c.force_authenticate(expert)
+        self.assertEqual(c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
+        self.assertEqual(c.get(f"/api/purchasing/attachments/{att_id}/").status_code, 200)
+        self.assertEqual(c.delete(f"/api/purchasing/attachments/{att_id}/").status_code, 403)
     def test_max_ten_attachments(self):
         for i in range(10):
             self.assertEqual(self._upload(self.client, name=f"f{i}.png").status_code, 201)
