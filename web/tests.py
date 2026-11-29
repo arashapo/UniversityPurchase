@@ -9,6 +9,17 @@ class UiTests(TestCase):
                      "/ui/admin/users/", "/ui/admin/chain/", "/ui/admin/org/", "/ui/notifications/"]:
             self.assertEqual(client.get(page).status_code, 200, page)
 
+    def test_login_register_and_fixed_layout_controls(self):
+        login = Client().get("/ui/login/").content.decode()
+        register = Client().get("/ui/register/").content.decode()
+        self.assertIn("captchaAnswer", login)
+        self.assertIn("/accounts/captcha/", login)
+        self.assertIn("password-toggle", register)
+        self.assertIn('data-target="pw2"', register)
+        self.assertIn("flex-wrap:nowrap", login)
+        self.assertIn("flex:0 0 272px", login)
+        self.assertIn("@media(max-width:900px)", login)
+
     def test_public_org_list(self):
         res = Client().get("/api/accounts/public-org/")
         self.assertEqual(res.status_code, 200)
