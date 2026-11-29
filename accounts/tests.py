@@ -242,7 +242,10 @@ class OnlineUsersTests(TestCase):
         self.assertEqual(api.get("/api/accounts/online-users/").status_code, 403)
 
         c = Client()
-        c.post("/api/accounts/login/", {"national_code": "7000000002", "password": PASSWORD}, content_type="application/json")
+        c.get("/api/accounts/captcha/")
+        captcha_answer = c.session["login_captcha_answer"]
+        c.post("/api/accounts/login/", {"national_code": "7000000002", "password": PASSWORD,
+                                        "captcha_answer": captcha_answer}, content_type="application/json")
         other.refresh_from_db()
         self.assertIsNotNone(other.last_seen)
 
