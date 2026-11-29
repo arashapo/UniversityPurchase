@@ -65,6 +65,7 @@ python manage.py test
 | `APP_THREADS` | تعداد threadهای Waitress؛ پیش‌فرض ۱۶، متناسب با سخت‌افزار و آزمون بار تنظیم شود |
 | `DB_CONN_MAX_AGE` | عمر اتصال پایدار PostgreSQL بر حسب ثانیه؛ پیش‌فرض ۶۰ |
 | `BACKUP_DIR` | مسیر نسخه‌های پشتیبان؛ پیش‌فرض `backups_data` کنار پروژه |
+| `BACKUP_OFFSITE_DIR` | مسیر اختیاری دیسک دوم برای کپی رمزگذاری‌شده هر نسخه پشتیبان |
 | `BACKUP_ENCRYPTION_KEY` | کلید Base64 با ۳۲ بایت برای AES-256-GCM؛ اسکریپت زمان‌بندی آن را تولید می‌کند |
 | `PG_BIN` | مسیر پوشه `bin` نصب PostgreSQL، در صورت نبودن ابزارها در PATH |
 
@@ -110,7 +111,7 @@ python serve.py
 
 - نسخهٔ پشتیبان روزانه شامل dump پایگاه PostgreSQL و تمام فایل‌های `MEDIA_ROOT` است.
 - آرشیو با AES-256-GCM رمزگذاری می‌شود. کلید ۳۲ بایتی از متغیر محیطی `BACKUP_ENCRYPTION_KEY` خوانده می‌شود و داخل فایل پشتیبان یا Git ذخیره نمی‌شود.
-- نسخه‌ها به‌صورت پیش‌فرض ۳۰ روز نگهداری می‌شوند؛ پاک‌سازی نسخه‌های قدیمی فقط پس از تهیهٔ موفق پشتیبان انجام می‌شود.
+- نسخه‌ها به‌صورت پیش‌فرض ۳۰ روز نگهداری می‌شوند؛ پاک‌سازی نسخه‌های قدیمی فقط پس از تهیهٔ موفق پشتیبان انجام می‌شود. در صورت تنظیم `BACKUP_OFFSITE_DIR`، فایل رمزگذاری‌شده به دیسک دوم نیز کپی می‌شود و پاک‌سازی ۳۰روزه در هر دو مسیر انجام می‌گیرد.
 - برای زمان‌بندی روزانه در Windows PowerShell با دسترسی Administrator:
   ```powershell
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install_daily_backup.ps1 -Time "02:00"
@@ -126,5 +127,5 @@ python serve.py
   $env:BACKUP_DIR = "C:\ProgramData\UniversityPurchase\Backups"
   .\.venv\Scripts\python.exe manage.py restore_backup "UniversityPurchase_YYYYMMDD_HHMMSS_ffffff.upbk" --confirm
   ```
-- کلید رمزگذاری را جدا از سرور و پوشه پشتیبان در محل امن نگهداری کنید؛ در صورت گم‌شدن کلید، فایل‌ها بازیابی‌پذیر نیستند. نسخه‌های رمزگذاری‌شده را به دیسک یا سرور جداگانه نیز کپی کنید.
+- برای نگهداری روی دیسک دوم، مقدار `BACKUP_OFFSITE_DIR` را در `config.env` به مسیر محلی دیسک دوم (مثلاً `D:\UniversityPurchase-Backups`) تنظیم کنید. کلید رمزگذاری را جدا از سرور و پوشه‌های پشتیبان در محل امن نگهداری کنید؛ در صورت گم‌شدن کلید، فایل‌ها بازیابی‌پذیر نیستند.
 - ابزارهای `pg_dump` و `pg_restore` باید در PATH باشند یا مسیر PostgreSQL bin در `PG_BIN` تنظیم شود. اسکریپت زمان‌بندی تنظیمات برنامه را از `.env` یا `config.env` نیز می‌خواند.
