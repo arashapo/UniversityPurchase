@@ -68,6 +68,7 @@ def create_request(*, requester, unit, subject, description, items):
 
 @transaction.atomic
 def update_request(req, *, subject=None, description=None, unit=None, items=None):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
     if not can_edit(req):
         raise ValidationError({"detail": "این درخواست در این وضعیت قابل ویرایش نیست."})
     if subject is not None:
@@ -224,6 +225,8 @@ def _descendant_unit_ids(unit_ids):
 def refer_step(req, user, expert, note=""):
     req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
     appr = _ensure_current_approver(req, user)
+    if not expert.is_active or expert.approval_status != User.ApprovalStatus.APPROVED:
+        raise ValidationError({"expert": "کارشناس باید کاربر فعال و تأییدشده باشد."})
     my_units = list(UnitMembership.objects.filter(user=user, is_active=True).values_list("unit_id", flat=True))
     targets = _descendant_unit_ids(my_units)
     if not UnitMembership.objects.filter(user=expert, unit_id__in=targets, is_active=True).exists():
@@ -235,8 +238,11 @@ def refer_step(req, user, expert, note=""):
 
 @transaction.atomic
 def answer_referral(referral, user, opinion):
+    referral = ExpertReferral.objects.select_for_update().select_related("approval__request").get(pk=referral.pk)
     if referral.expert_id != user.id:
         raise PermissionDenied("این ارجاع برای شما نیست.")
+    if referral.approval.cycle != referral.approval.request.cycle:
+        raise ValidationError({"detail": "این ارجاع متعلق به دور قبلی گردش است و دیگر فعال نیست."})
     if referral.status == ExpertReferral.Status.ANSWERED:
         raise ValidationError({"detail": "به این ارجاع قبلاً پاسخ داده شده است."})
     if not opinion or not opinion.strip():
@@ -252,6 +258,7 @@ def answer_referral(referral, user, opinion):
 
 @transaction.atomic
 def mark_first_view(req, user):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
     if req.status == Status.SUBMITTED and req.first_viewed_at is None:
         first = req.approvals.filter(cycle=req.cycle, order=1).first()
         if first and first.approver_id == user.id:
@@ -261,6 +268,7 @@ def mark_first_view(req, user):
 
 @transaction.atomic
 def delete_request(req):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
     if not can_delete(req):
         raise ValidationError({"detail": "این درخواست دیگر قابل حذف نیست."})
     req.delete()
@@ -268,6 +276,7 @@ def delete_request(req):
 
 @transaction.atomic
 def replace_chain(hospital, steps):
+    hospital = Hospital.objects.select_for_update().get(pk=hospital.pk)
     approvers = [s["approver"] for s in steps]
     if len({a.pk for a in approvers}) != len(approvers):
         raise ValidationError({"steps": "یک نفر نمی‌تواند در دو مرحله باشد."})
