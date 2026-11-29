@@ -237,6 +237,8 @@ class SignatureView(APIView):
         else:
             return Response({"detail": "فقط فایل PNG یا JPG مجاز است."}, status=400)
         user = request.user
+        old_signature_name = user.signature.name
+        signature_storage = user.signature.storage
         stamp = _tz.now().strftime("%Y%m%d%H%M%S")
         try:
             user.signature.save(f"{user.pk}-{stamp}{ext}", ContentFile(data), save=True)
@@ -245,6 +247,8 @@ class SignatureView(APIView):
         # قبل از تأیید موفقیت، وجود واقعی فایل بررسی شود.
         if not user.has_valid_signature():
             return Response({"detail": "ذخیره‌سازی امضا با مشکل مواجه شد. لطفاً دوباره تلاش کنید."}, status=400)
+        if old_signature_name and old_signature_name != user.signature.name:
+            _safe_storage_delete(signature_storage, old_signature_name)
         return Response({"detail": "امضای شما ثبت شد.", "has_signature": True})
 
 
@@ -282,12 +286,12 @@ class ForgotPasswordView(APIView):
 _MAX_BACKGROUND_BYTES = 3 * 1024 * 1024
 
 
-def _safe_file_delete(field):
-    """حذف فایل قدیمی را تلاش می‌کند؛ اگر ویندوز هنوز روی آن قفل داشته باشد (مثلاً یک دانلود هم‌زمان
-    در حال خواندنش بود)، فقط از این رکورد جدا می‌شود و خطا بالا نمی‌رود. فایل یتیم روی دیسک می‌ماند
-    و بعداً با پاک‌سازی دستی حذف می‌شود؛ برنامه متوقف نمی‌شود."""
+def _safe_storage_delete(storage, name):
+    """فایل قدیمی را پس از ذخیره موفق نسخه جدید پاک می‌کند؛ خطای storage نباید پاسخ را خراب کند."""
+    if not name:
+        return
     try:
-        field.delete(save=False)
+        storage.delete(name)
     except OSError:
         pass
 
@@ -360,18 +364,22 @@ class SiteBackgroundView(APIView):
         else:
             return Response({"detail": "فقط فایل PNG یا JPG مجاز است."}, status=400)
         s = SiteSettings.load()
-        if s.login_background:
-            _safe_file_delete(s.login_background)
+        old_background_name = s.login_background.name
+        background_storage = s.login_background.storage
         s.login_background.save(f"login-{_tz.now().strftime('%Y%m%d%H%M%S')}{ext}", ContentFile(data), save=True)
+        if old_background_name and old_background_name != s.login_background.name:
+            _safe_storage_delete(background_storage, old_background_name)
         log_action(request.user, "background_change", "آپلود تصویر جدید", request)
         return Response(_site_payload(s))
 
     def delete(self, request):
         s = SiteSettings.load()
-        if s.login_background:
-            _safe_file_delete(s.login_background)
+        old_background_name = s.login_background.name
+        background_storage = s.login_background.storage
+        if old_background_name:
             s.login_background = ""
-            s.save()
+            s.save(update_fields=["login_background", "updated_at"])
+            _safe_storage_delete(background_storage, old_background_name)
         log_action(request.user, "background_change", "حذف تصویر", request)
         return Response(_site_payload(s))
 
