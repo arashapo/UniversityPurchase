@@ -114,7 +114,7 @@ async function apiAll(path) {
     rows.push(...r.data.results);
     if (!r.data.next) return {ok: true, status: r.status, data: rows};
     const next = new URL(r.data.next, location.origin);
-    current = next.pathname.replace(/^\\/api/, '') + next.search;
+    current = (next.pathname.startsWith('/api') ? next.pathname.slice(4) : next.pathname) + next.search;
   }
   return {ok: true, status: 200, data: rows};
 }
