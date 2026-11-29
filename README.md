@@ -122,7 +122,7 @@ python serve.py
   $env:BACKUP_DIR = "C:\ProgramData\UniversityPurchase\Backups"
   .\.venv\Scripts\python.exe manage.py backup_db
   ```
-- پیش از بازیابی، سرویس وب برنامه را متوقف کنید. بازیابی، دیتابیس و فایل‌های رسانه‌ای فعلی را جایگزین می‌کند و فقط با تأیید صریح اجرا می‌شود:
+- پیش از بازیابی، سرویس وب برنامه را متوقف کنید. نام فایل به‌صورت خودکار در `BACKUP_DIR` و `BACKUP_OFFSITE_DIR` جست‌وجو می‌شود؛ می‌توانید مسیر کامل فایل را نیز بدهید. بازیابی، دیتابیس و فایل‌های رسانه‌ای فعلی را جایگزین می‌کند و فقط با تأیید صریح اجرا می‌شود:
   ```powershell
   $env:BACKUP_DIR = "C:\ProgramData\UniversityPurchase\Backups"
   .\.venv\Scripts\python.exe manage.py restore_backup "UniversityPurchase_YYYYMMDD_HHMMSS_ffffff.upbk" --confirm
