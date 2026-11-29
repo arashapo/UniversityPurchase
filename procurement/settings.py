@@ -7,6 +7,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECRET_KEY: هیچ مقدار پیش‌فرض ضعیف (dev-only-change-me) وجود ندارد.
 # کلید فقط از متغیر محیطی DJANGO_SECRET_KEY خوانده می‌شود و کد یا گزارش نمایش داده نمی‌شود.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    raise RuntimeError("متغیر DJANGO_SECRET_KEY باید تنظیم شود.")
 
 # DEBUG: پیش‌فرض False؛ فعال‌شدن فقط با تنظیم صریح DJANGO_DEBUG=1 امکان‌پذیر است.
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
@@ -135,7 +137,8 @@ TIME_ZONE = "UTC"  # ذخیره به UTC؛ نمایش شمسی در مراحل �
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
