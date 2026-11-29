@@ -428,7 +428,11 @@ class RequestAttachmentDetailView(APIView):
         from accounts.audit import log_action
         log_action(request.user, "attachment_download",
                    f"درخواست {att.request.number or att.request_id} / {att.original_name}", request)
-        resp = FileResponse(att.file.open("rb"), content_type=att.content_type or "application/octet-stream",
+        try:
+            file_handle = att.file.open("rb")
+        except OSError:
+            raise Http404
+        resp = FileResponse(file_handle, content_type=att.content_type or "application/octet-stream",
                              as_attachment=True, filename=att.original_name)
         resp["Cache-Control"] = "no-store"
         resp["X-Content-Type-Options"] = "nosniff"
