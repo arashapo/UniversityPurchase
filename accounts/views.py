@@ -1,3 +1,6 @@
+import secrets
+import time
+
 from django.contrib.auth import login as auth_login
 from django.contrib.auth import logout as auth_logout
 from django.contrib.auth import update_session_auth_hash
@@ -46,12 +49,32 @@ class RegisterView(APIView):
         )
 
 
+class CaptchaView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login_captcha"
+
+    def get(self, request):
+        left = secrets.randbelow(9) + 1
+        right = secrets.randbelow(9) + 1
+        request.session["login_captcha_answer"] = str(left + right)
+        request.session["login_captcha_expires"] = int(time.time()) + 300
+        request.session.modified = True
+        return Response({"question": f"{left} + {right} = ؟"})
+
+
 class LoginView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        expected = request.session.pop("login_captcha_answer", None)
+        expires = request.session.pop("login_captcha_expires", 0)
+        request.session.modified = True
         ser = LoginSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        supplied = ser.validated_data["captcha_answer"].strip()
+        if not expected or int(time.time()) > int(expires) or not secrets.compare_digest(supplied, expected):
+            return Response({"captcha_answer": ["کد امنیتی اشتباه است یا منقضی شده؛ دوباره تلاش کنید."]}, status=400)
         user, error, status_code = services.authenticate_for_login(
             ser.validated_data["national_code"], ser.validated_data["password"]
         )
