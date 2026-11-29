@@ -113,7 +113,7 @@
   if (pr.ok) {
     const users = pr.data.results || pr.data;
     regs.style.display = '';
-    const ROLE = {normal_user: 'کاربر عادی', manager: 'مدیر', purchaser: 'کارپرداز', warehouse_keeper: 'انباردار'};
+    const ROLE = {normal_user: 'کاربر عادی', purchaser: 'کارپرداز'};
     regList.innerHTML = users.length ? users.map(u => `<div class="reg-row">
         <div class="avatar">${esc((u.first_name || '')[0] || '')}${esc((u.last_name || '')[0] || '')}</div>
         <div style="flex:1"><b>${esc(u.first_name)} ${esc(u.last_name)}</b>
