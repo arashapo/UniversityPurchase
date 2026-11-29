@@ -5,6 +5,10 @@ on:
     branches: [main, "audit/**"]
   pull_request:
 
+concurrency:
+  group: django-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -18,6 +22,8 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Compile Python source
+        run: python -m compileall -q accounts organization purchasing procurement web notifications
       - name: Run Django system checks
         env:
           DJANGO_SETTINGS_MODULE: procurement.test_settings
