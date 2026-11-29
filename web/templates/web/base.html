@@ -1,0 +1,161 @@
+﻿<!doctype html>
+<html lang="fa" dir="rtl" data-theme="{{ SITE_THEME|default:'light' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}سامانه درخواست خرید{% endblock %}</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--accent:#0B7A6E;--bg:#F3F5F8;--card:#fff;--line:#E3E8EF;--line2:#EEF1F5;--input:#fff;--ink:#12202B;--muted:#55657A;--side:#0C2A36;--hero1:#0B7A6E;--hero2:#085A51;--accent-soft:#E6F2F0}
+html[data-theme=dark]{--accent:#14B8A6;--bg:#0E151C;--card:#17212B;--line:#2A3947;--line2:#223040;--input:#101A23;--ink:#E6EDF3;--muted:#93A4B3;--side:#080D12;--hero1:#0F766E;--hero2:#134E4A;--accent-soft:#12302F}
+html[data-theme=blue]{--accent:#1D4ED8;--bg:#EEF3FB;--line:#D5E0F2;--line2:#E4ECF8;--muted:#4C607F;--side:#0F2A5C;--hero1:#1D4ED8;--hero2:#1E3A8A;--accent-soft:#DBE7FF}
+html[data-theme=red]{--accent:#B91C1C;--bg:#FBF1F1;--line:#F0D4D4;--line2:#F7E4E4;--muted:#7A5555;--side:#4A0E0E;--hero1:#B91C1C;--hero2:#7F1D1D;--accent-soft:#FDE2E2}
+html[data-theme=fantasy]{--accent:#C026D3;--bg:#FDF4FF;--line:#F0D4F7;--line2:#F7E6FB;--muted:#7C5A8A;--side:#3B0A57;--hero1:#C026D3;--hero2:#6D28D9;--accent-soft:#F6DBFB}
+html[data-theme=fantasy] body{background-image:radial-gradient(circle at 15% 10%,#FBCFE8 0,transparent 35%),radial-gradient(circle at 85% 90%,#DDD6FE 0,transparent 40%);background-attachment:fixed}
+html[data-theme=fantasy] aside{background:linear-gradient(180deg,#3B0A57,#6D28D9)}
+html[data-theme=fantasy] .card{border-radius:26px;box-shadow:0 6px 20px rgba(192,38,211,.12)}
+html[data-theme=fantasy] button,html[data-theme=fantasy] .btn{border-radius:999px;background:linear-gradient(135deg,#C026D3,#7C3AED)}
+html[data-theme=fantasy] button.ghost,html[data-theme=fantasy] .btn.ghost{background:var(--card);color:var(--ink)}
+html[data-theme=fantasy] button.danger{background:#BE185D}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Vazirmatn',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.7}
+.layout{display:flex;flex-wrap:wrap;min-height:100vh}
+aside{flex:0 0 250px;background:var(--side);color:#C9D8E0;padding:24px 16px;display:flex;flex-direction:column;gap:24px}
+aside .brand{color:#fff;font-weight:700;font-size:16px;padding:0 6px}
+aside a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;color:#C9D8E0;text-decoration:none;font-weight:500}
+aside a:hover,aside a.active{background:rgba(255,255,255,.1);color:#fff}
+main{flex:1 1 560px;min-width:0;padding:28px}
+h1{font-size:24px;margin:0 0 12px} h2{font-size:18px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 1px 2px rgba(16,32,48,.04);margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:16px}
+.stat{font-size:28px;font-weight:700}
+.muted{color:var(--muted)}
+table{width:100%;border-collapse:collapse} th,td{padding:10px;border-bottom:1px solid var(--line2);text-align:right;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px}
+.badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600}
+.b-gray{background:#EEF1F5;color:#334}.b-amber{background:#FEF3C7;color:#92400E}.b-red{background:#FEE2E2;color:#991B1B}.b-green{background:#DCFCE7;color:#166534}.b-blue{background:#DBEAFE;color:#1E3A8A}
+button,.btn{height:40px;padding:0 18px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.ghost,.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button.danger{background:#B91C1C}
+input,select,textarea{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--input);color:var(--ink);width:100%}
+label{display:block;margin:10px 0 4px;color:var(--muted);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.row>*{flex:1 1 180px}
+.msg{padding:10px 14px;border-radius:12px;margin:10px 0}.msg.ok{background:#DCFCE7;color:#166534}.msg.err{background:#FEE2E2;color:#991B1B}
+img.sig{max-height:50px}
+@media(max-width:800px){aside{flex:1 1 100%}}
+
+.hero{background:linear-gradient(135deg,var(--hero1),var(--hero2));color:#fff;border-radius:22px;padding:28px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}
+.hero .btn-white{background:#fff;color:#12202B}
+.hero .btn-line{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55)}
+.stat-icon{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.tabs{display:inline-flex;gap:4px;padding:4px;background:var(--bg);border-radius:14px;flex-wrap:wrap}
+.tabs button{height:34px;padding:0 14px;background:transparent;color:var(--muted);font-weight:500}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(16,32,48,.08)}
+.grp{color:#9FB4C0;font-size:12px;padding:16px 14px 4px}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:center}
+.reg-row{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line2);padding:12px 0}
+.reg-row:last-child{border-bottom:0}
+.small{font-size:12px}
+.dlg-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:10000;padding:16px}
+.dlg{background:var(--card);color:var(--ink);border-radius:18px;padding:22px;max-width:440px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.dlg p{margin:0 0 18px;line-height:2}.dlg .acts{display:flex;gap:10px;justify-content:flex-end}
+</style>
+</head>
+<body>
+<form style="display:none">{% csrf_token %}</form>
+<div class="layout">
+{% block sidebar %}
+<aside>
+  <div class="brand">سامانه درخواست خرید</div>
+  <nav style="display:flex;flex-direction:column;gap:4px">
+    <a href="/ui/" data-nav="dashboard">داشبورد</a>
+    <a href="/ui/requests/new/" data-nav="new">ثبت درخواست جدید</a>
+    <a href="/ui/reports/" data-nav="reports">گزارش‌ها</a>
+    <a class="prt" style="display:none" href="/ui/print-template/" data-nav="print">قالب چاپ بیمارستان</a>
+    <div class="grp adm">مدیریت</div>
+    <a class="adm" href="/ui/admin/users/" data-nav="users">مدیریت کاربران</a>
+    <a class="adm" href="/ui/admin/chain/" data-nav="chain">گردش تأیید</a>
+    <a class="adm" href="/ui/admin/org/" data-nav="org">ساختار سازمانی</a>
+    <a class="gm" style="display:none" href="/ui/admin/appearance/" data-nav="appearance">تغییرات صفحه</a>
+    <a class="gm" style="display:none" href="/ui/admin/audit/" data-nav="audit">گزارش فعالیت‌ها</a>
+    <a href="/ui/notifications/" data-nav="notifications">اعلان‌ها <span id="unread" class="badge b-red" style="margin-inline-start:6px"></span></a>
+    <a href="/ui/signature/" data-nav="signature">امضای من</a>
+    <a href="#" id="logout">خروج</a>
+  </nav>
+  <div id="onlineBox" class="gm small" style="display:none;margin-top:auto;padding:0 14px;color:#9FB3C2">در حال بررسی…</div>
+</aside>
+{% endblock %}
+<main>
+{% block content %}{% endblock %}
+</main>
+</div>
+<script>
+function csrf() { const c = document.cookie.split('; ').find(r => r.startsWith('csrftoken=')); return c ? c.split('=')[1] : ''; }
+async function api(path, opts = {}) {
+  const headers = Object.assign({'X-CSRFToken': csrf()}, opts.headers || {});
+  const init = {method: opts.method || 'GET', credentials: 'same-origin', headers};
+  if (opts.json !== undefined) { headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(opts.json); }
+  if (opts.body !== undefined) init.body = opts.body;
+  const r = await fetch('/api' + path, init);
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  return {ok: r.ok, status: r.status, data};
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function errText(d) {
+  if (!d) return 'خطا در انجام عملیات';
+  if (d.detail) return d.detail;
+  return Object.entries(d).map(([k, v]) => Array.isArray(v) ? v.join(' ') : (typeof v === 'object' ? JSON.stringify(v) : v)).join(' | ');
+}
+function msg(el, text, ok = true) { el.textContent = text; el.className = ok ? 'msg ok' : 'msg err'; }
+const STATUS = {draft: ['پیش‌نویس', 'b-gray'], submitted: ['در گردش تأیید', 'b-amber'], returned: ['برگشتی', 'b-red'], approved: ['تأییدشده', 'b-green']};
+const APSTATUS = {pending: ['در انتظار', 'b-amber'], approved: ['امضا شد', 'b-green'], rejected: ['رد شد', 'b-red'], cancelled: ['لغو شد', 'b-gray']};
+const PROC = {'': 'شروع نشده', purchased: 'خریداری شده', supplied: 'تأمین شده', delivered_partial: 'تحویل جزئی', delivered_full: 'تحویل کامل'};
+function badge(s, map = STATUS) { const x = map[s] || [s, 'b-gray']; return `<span class="badge ${x[1]}">${esc(x[0])}</span>`; }
+function askYesNo(text) {
+  return new Promise(resolve => {
+    const bg = document.createElement('div');
+    bg.className = 'dlg-bg';
+    bg.innerHTML = `<div class="dlg" role="dialog"><p>${esc(text)}</p><div class="acts"><button class="ghost" data-v="0">خیر</button><button class="danger" data-v="1">بله</button></div></div>`;
+    bg.onclick = (e) => {
+      const v = e.target.dataset && e.target.dataset.v;
+      if (v === undefined) return;
+      bg.remove();
+      resolve(v === '1');
+    };
+    document.body.appendChild(bg);
+  });
+}
+function startOnlineCount() {
+  const box = document.getElementById('onlineBox');
+  if (!box) return;
+  async function tick() {
+    const r = await api('/accounts/online-users/');
+    if (r.ok) box.textContent = `در حال حاضر ${r.data.count} نفر داخل سایت هستند`;
+  }
+  tick();
+  setInterval(tick, 30000);
+}
+async function requireLogin() {
+  const r = await api('/accounts/me/');
+  if (!r.ok) { location.href = '/ui/login/'; return null; }
+  if (r.data.must_change_password && !location.pathname.startsWith('/ui/change-password')) {
+    location.href = '/ui/change-password/';
+    return null;
+  }
+  if (!r.data.is_manager) document.querySelectorAll('.adm').forEach(el => el.style.display = 'none');
+  if (r.data.is_general_manager) {
+    document.querySelectorAll('.gm').forEach(el => el.style.display = '');
+    startOnlineCount();
+  }
+  if (['purchaser', 'warehouse_keeper'].includes(r.data.approved_role)) document.querySelectorAll('.prt').forEach(el => el.style.display = '');
+  return r.data;
+}
+document.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === '{% block nav %}{% endblock %}') a.classList.add('active'); });
+const lo = document.getElementById('logout');
+if (lo) lo.onclick = async (e) => { e.preventDefault(); await api('/accounts/logout/', {method: 'POST'}); location.href = '/ui/login/'; };
+api('/notifications/').then(r => { const el = document.getElementById('unread'); if (el && r.ok && r.data.unread) el.textContent = r.data.unread; });
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

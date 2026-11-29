@@ -1,0 +1,33 @@
+{% extends "web/base.html" %}
+{% block nav %}notifications{% endblock %}
+{% block title %}اعلان‌ها{% endblock %}
+{% block content %}
+<h1>اعلان‌ها</h1>
+<div class="card">
+  <div style="margin-bottom:12px"><button class="ghost" id="all">علامت‌گذاری همه به‌عنوان خوانده‌شده</button></div>
+  <div id="list" class="muted">در حال بارگذاری…</div>
+  <div id="m"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const me = await requireLogin();
+  if (!me) return;
+  async function load() {
+    const r = await api('/notifications/');
+    if (!r.ok) { msg(m, errText(r.data), false); return; }
+    const items = r.data.results || [];
+    list.innerHTML = items.length ? items.map(n => `<div style="display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line2);padding:10px 0;${n.is_read ? 'opacity:.6' : ''}">
+      <div style="flex:1">${esc(n.message)}<div class="muted">${esc(n.created_at.slice(0, 16).replace('T', ' '))}</div></div>
+      ${n.link ? `<a class="btn ghost" href="${esc(n.link)}" data-read="${n.id}">باز کردن</a>` : ''}</div>`).join('') : 'اعلانی نیست.';
+  }
+  list.onclick = async (e) => {
+    const id = e.target.dataset.read;
+    if (id) await api(`/notifications/${id}/read/`, {method: 'POST'});
+  };
+  all.onclick = async () => { await api('/notifications/read-all/', {method: 'POST'}); load(); };
+  await load();
+})();
+</script>
+{% endblock %}

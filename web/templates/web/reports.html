@@ -1,0 +1,50 @@
+{% extends "web/base.html" %}
+{% block nav %}reports{% endblock %}
+{% block title %}گزارش‌ها{% endblock %}
+{% block content %}
+<h1>گزارش‌ها</h1>
+<div class="card">
+  <div class="row">
+    <div><label>از (شمسی)</label><input id="f" placeholder="1405/08/01"></div>
+    <div><label>تا (شمسی)</label><input id="t" placeholder="1405/08/30"></div>
+    <div><label>بیمارستان</label><select id="h"></select></div>
+  </div>
+  <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+    <button id="show">نمایش خلاصه</button>
+    <a class="btn ghost" id="xl" href="#">دانلود Excel</a>
+  </div>
+  <div id="m"></div>
+</div>
+<div class="card" id="out" class="muted"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const me = await requireLogin();
+  if (!me) return;
+  const hs = await api('/org/hospitals/');
+  h.innerHTML = '<option value="">همه (در محدوده شما)</option>' +
+    (hs.data && (hs.data.results || hs.data) || []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  const params = () => {
+    const p = new URLSearchParams();
+    if (f.value) p.set('from', f.value);
+    if (t.value) p.set('to', t.value);
+    if (h.value) p.set('hospital', h.value);
+    return p.toString();
+  };
+  const refreshLink = () => { xl.href = '/api/purchasing/reports/export/?' + params(); };
+  [f, t, h].forEach(el => el.addEventListener('change', refreshLink));
+  refreshLink();
+  show.onclick = async () => {
+    const r = await api('/purchasing/reports/summary/?' + params());
+    if (!r.ok) { msg(m, errText(r.data), false); return; }
+    const block = (title, obj) => `<h2>${title}</h2><table>` +
+      Object.entries(obj).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('') + `</table>`;
+    out.innerHTML = `<h2>جمع کل: ${r.data.total}</h2>` +
+      block('بر اساس وضعیت', r.data.by_status) +
+      block('بر اساس وضعیت کارپردازی', r.data.by_procurement) +
+      block('بر اساس بیمارستان', Object.fromEntries(r.data.by_hospital.map(x => [x.hospital, x.count])));
+  };
+})();
+</script>
+{% endblock %}

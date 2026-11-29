@@ -1,0 +1,33 @@
+{% extends "web/base.html" %}
+{% block title %}ورود{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+{% if SITE_BG %}<style>body{background:url('{{ SITE_BG }}') center/cover no-repeat fixed}.card{background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filter:blur(4px)}</style>{% endif %}
+<div class="card" style="max-width:420px;margin:60px auto">
+  <h1>ورود به سامانه</h1>
+  <label>کد ملی</label><input id="nc" inputmode="numeric" maxlength="10">
+  <label>رمز عبور</label><input id="pw" type="password">
+  <div style="margin-top:16px;display:flex;gap:12px;align-items:center">
+    <button id="go">ورود</button><a href="/ui/register/" class="muted">ثبت‌نام</a>
+  </div>
+  <div style="margin-top:12px"><a href="#" id="forgotLink" class="muted">رمز عبورم را فراموش کرده‌ام</a></div>
+  <div id="forgot" style="display:none;margin-top:12px">
+    <p class="muted">کد ملی را در بالا وارد کنید و درخواست بدهید. مدیر محلی بیمارستان شما رمز موقت می‌دهد.</p>
+    <button class="ghost" id="fgo">درخواست رمز موقت</button>
+  </div>
+  <div id="m"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('go').onclick = async () => {
+  const r = await api('/accounts/login/', {method: 'POST', json: {national_code: nc.value, password: pw.value}});
+  if (r.ok) location.href = '/ui/'; else msg(m, errText(r.data), false);
+};
+document.getElementById('forgotLink').onclick = (e) => { e.preventDefault(); forgot.style.display = ''; };
+document.getElementById('fgo').onclick = async () => {
+  const r = await api('/accounts/forgot-password/', {method: 'POST', json: {national_code: nc.value}});
+  msg(m, r.ok ? r.data.detail : errText(r.data), r.ok);
+};
+</script>
+{% endblock %}

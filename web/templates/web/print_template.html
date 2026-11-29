@@ -1,0 +1,49 @@
+{% extends "web/base.html" %}
+{% block nav %}print{% endblock %}
+{% block title %}قالب چاپ{% endblock %}
+{% block content %}
+<h1>قالب چاپ بیمارستان</h1>
+<div class="card">
+  <label>نام بیمارستان (روی برگه)</label><input id="hn">
+  <label>متن سربرگ</label><textarea id="hd" rows="2"></textarea>
+  <label>متن پاورقی</label><textarea id="ft" rows="2"></textarea>
+  <div class="row"><div><label>عنوان نسخه انبار</label><input id="st"></div><div><label>عنوان نسخه حسابداری</label><input id="at"></div></div>
+  <div style="margin-top:12px"><button id="save">ذخیره</button></div>
+  <div id="m"></div>
+  <hr style="border:0;border-top:1px solid var(--line2);margin:20px 0">
+  <label>لوگو (PNG یا JPG، تا ۳۰۰ کیلوبایت)</label>
+  <div class="row"><input type="file" id="logo" accept="image/png,image/jpeg"><button class="ghost" id="up">آپلود لوگو</button></div>
+  <div id="lg" class="muted" style="margin-top:8px"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const me = await requireLogin();
+  if (!me) return;
+  if (!['purchaser', 'warehouse_keeper'].includes(me.approved_role) || !me.hospital) { location.href = '/ui/'; return; }
+  const h = {value: String(me.hospital)};
+  async function load() {
+    const r = await api(`/purchasing/print-templates/${h.value}/`);
+    if (!r.ok) { msg(m, errText(r.data), false); return; }
+    hn.value = r.data.hospital_name; hd.value = r.data.header_text; ft.value = r.data.footer_text;
+    st.value = r.data.store_title; at.value = r.data.accounting_title;
+    lg.textContent = r.data.has_logo ? 'لوگو ثبت شده است.' : 'لوگویی ثبت نشده است.';
+  }
+  await load();
+  save.onclick = async () => {
+    const r = await api(`/purchasing/print-templates/${h.value}/`, {method: 'PUT', json: {
+      hospital_name: hn.value, header_text: hd.value, footer_text: ft.value,
+      store_title: st.value, accounting_title: at.value}});
+    if (r.ok) msg(m, 'قالب ذخیره شد.', true); else msg(m, errText(r.data), false);
+  };
+  up.onclick = async () => {
+    if (!logo.files[0]) { msg(m, 'فایل لوگو را انتخاب کنید.', false); return; }
+    const fd = new FormData();
+    fd.append('logo', logo.files[0]);
+    const r = await api(`/purchasing/print-templates/${h.value}/logo/`, {method: 'POST', body: fd});
+    if (r.ok) { msg(m, 'لوگو ثبت شد.', true); load(); } else msg(m, errText(r.data), false);
+  };
+})();
+</script>
+{% endblock %}

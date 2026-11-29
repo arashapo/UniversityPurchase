@@ -1,0 +1,49 @@
+You are building an internal university purchase-request web system. The full specification is in SPEC.md. Read it before every task and never contradict it.
+
+## Stack
+- Python 3.14, Django 6.0, Django REST Framework 3.18, PostgreSQL 17
+- Runs on Windows 11, internal network only. No Celery, no Redis, no Linux-only tools.
+- API-first. The UI is built later (step 9).
+- Before adding any third-party package, check it supports Python 3.14 and Django 6. Prefer few dependencies.
+
+## Working order (do not skip or reorder)
+1 Membership API, 2 registration/approval/accounts, 3 security/auth, 4 purchase request models+API, 5 configurable approval workflow, 6 expert referral/signatures/return, 7 procurement (karpardazi), 8 templates/print/reports/Excel, 9 UI, 10 final test/backup/deploy.
+Work on one step at a time. Do not start a later step until the current one has tests passing.
+
+## Non-negotiable rules
+- Roles: super admin (one), local admin (1-2 per hospital, limited to own hospital), procurement officer (per hospital), regular user. Approvers are not a role: local admin places users into steps of the hospital's approval chain. The warehouse keeper is just one of the approvers, not a separate role. Registration form roles: procurement officer and regular user only.
+- Local admin can never see or change another hospital's data. Enforce scoping in querysets and permissions, not only in the UI.
+- Login by national ID + password. 8 failed attempts lock the account for 10 minutes. Manual lock also exists.
+- Deactivating a user never deletes their requests or history. Accounts can be reactivated.
+- Unapproved users cannot use any main feature.
+- Registration role is only a request; the local admin decides. Super admin and local admin roles can never be chosen at registration.
+- Password reset: local admin sets a temporary password; user must change it at first login.
+- Request numbers: auto-generated, based on Jalali year and month, independent yearly sequence per hospital, never duplicated even under concurrent creation (use a database-level lock or a counter row with select_for_update inside a transaction, plus a unique constraint).
+- All dates shown in Jalali (Shamsi). Store in UTC/Gregorian in the database.
+- Approval chain is configurable per hospital (default 6 steps, can be more). Step N cannot be approved before step N-1. Each approver sees only requests currently assigned to their step.
+- Signature: copy the signature image at the moment of approval and store that copy. Changing a user's signature later must never change old approvals.
+- Referral to experts: expert sees only requests referred to them, adds an opinion, the opinion returns to the referring approver. An expert never has final approval authority.
+- Rejection by any approver returns the request to its original creator with a recorded reason. After the creator edits and resubmits, the chain restarts from step 1. Previous workflow history is never deleted.
+- Deletion: a request can be deleted only if it has not yet reached the first approver AND the first approver has not viewed it. Otherwise no deletion. No action history may be removed without a trace (use audit log entries).
+- Procurement: status, supply status, progress, full or partial delivery, notes. Information about the other university purchasing system is stored only as a separate note. Never import tender or contract files from that system.
+- Print: two copies per request (warehouse and accounting), identical content, only the title differs. Template changes apply only to new requests; old requests keep the template version from creation time.
+- Excel export is Persian with Jalali dates.
+- Backups: daily, kept 30 days, manual backup, restore, include signature files, encrypted.
+- Succession/substitute for local admin is postponed. Do not implement it.
+
+## Code style
+- Everything user-facing is in Persian. Code, identifiers, and comments in English.
+- Use Django migrations; never edit applied migrations.
+- Write tests for every permission rule and every workflow rule above.
+- Keep apps small and separate: organization, accounts, requests, workflow, procurement, reports.
+- Never commit secrets. Use environment variables or a local settings file ignored by git.
+- When a requirement is unclear, ask instead of guessing.
+
+## UI design (approved by the user; section 13 of SPEC.md has the full tokens)
+- Visual reference: design/dashboard-reference.html. It is a visual reference only; do not copy its custom tags (x-dc, sc-for, sc-if, {{ }}) into the app.
+- Full RTL, Persian text, Persian digits, Jalali dates. Font: Vazirmatn (self-host the font files; the server is on an internal network with no internet).
+- Use CSS variables for the tokens: primary #0B7A6E (must be easy to change), page bg #F3F5F8, card bg #FFFFFF, card border #E3E8EF, text #12202B, muted text #55657A, sidebar #0C2A36. Status chip colors are in SPEC.md section 13.
+- Layout: fixed 272px sidebar on the right, content area with 32px padding, cards with 18-22px radius and a very soft shadow. On narrow screens the sidebar stacks above the content.
+- Every page must look like the same product: reuse the same components (stat card, status chip, progress segments, vertical approval timeline with signature, data table, buttons).
+- Touch targets at least 44px, text contrast at least 4.5:1, status never shown by color alone, real button/a elements, line (stroke) icons, no emoji.
+- Do not load fonts, icons or scripts from the internet.

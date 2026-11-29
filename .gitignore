@@ -1,0 +1,57 @@
+.env
+.env.*
+!.env.example
+.secret_tmp
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+backup_before_cleanup_*.dump
+*.dump
+*.bak
+backups/
+stage-backup/
+media/
+
+build/
+dist/
+*.log
+
+changed-files/
+changed-files.zip
+
+mojtaba.txt
+/nul
+
+
+# Local project archive
+/v2 ba  1405/
+
+# Local debugging scripts
+/debug_attachments.py
+
+# Database files
+*.sqlite3
+*.sqlite3-journal
+*.db
+
+# Certificates and private keys
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python cache and test artifacts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Local environment files
+.env
+.env.*
+!.env.example

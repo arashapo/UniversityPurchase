@@ -1,0 +1,35 @@
+{% extends "web/base.html" %}
+{% block nav %}audit{% endblock %}
+{% block title %}گزارش فعالیت‌ها{% endblock %}
+{% block content %}
+<h1>گزارش فعالیت‌ها</h1>
+<p class="muted">آخرین ۵۰۰ فعالیت حساس سامانه (ورود، تغییر رمز، تأیید/رد/حذف کاربر، ضمائم، تنظیمات ظاهری و درخواست‌ها).</p>
+<div class="card">
+  <div class="row"><div style="flex:1"><label>جستجو (نام، کد ملی، نوع فعالیت یا IP)</label><input id="q"></div>
+  <div><button class="ghost" id="go">نمایش</button></div></div>
+</div>
+<div class="card"><div id="list" class="muted">در حال بارگذاری…</div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const me = await requireLogin();
+  if (!me) return;
+  if (!me.is_general_manager) { location.href = '/ui/'; return; }
+  const fa = (iso) => { try { return new Date(iso).toLocaleString('fa-IR-u-ca-persian', {dateStyle: 'short', timeStyle: 'short'}); } catch (e) { return iso; } };
+  async function load() {
+    list.textContent = 'در حال بارگذاری…';
+    const r = await api('/accounts/audit-log/' + (q.value.trim() ? ('?q=' + encodeURIComponent(q.value.trim())) : ''));
+    if (!r.ok) { list.innerHTML = `<div class="msg err">${esc(errText(r.data))}</div>`; return; }
+    const rows = r.data || [];
+    list.innerHTML = rows.length ? `<table><tr><th>زمان</th><th>کاربر</th><th>فعالیت</th><th>جزئیات</th><th>IP</th></tr>` +
+      rows.map(x => `<tr><td class="muted">${fa(x.created_at)}</td><td>${esc(x.user_name)}</td>
+        <td>${esc(x.action_label)}</td><td class="muted">${esc(x.detail)}</td><td class="muted">${esc(x.ip)}</td></tr>`).join('')
+      + `</table>` : 'چیزی یافت نشد.';
+  }
+  go.onclick = load;
+  q.addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); });
+  await load();
+})();
+</script>
+{% endblock %}

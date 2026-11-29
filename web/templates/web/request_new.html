@@ -1,0 +1,97 @@
+﻿{% extends "web/base.html" %}
+{% block nav %}new{% endblock %}
+{% block title %}درخواست خرید{% endblock %}
+{% block content %}
+<h1 id="ttl">ثبت درخواست خرید</h1>
+<div class="card">
+  <div class="row"><div><label>واحد</label><select id="unit"></select></div><div><label>موضوع</label><input id="subject"></div></div>
+  <label>توضيحات درخواست خريد را وارد کنيد </label><textarea id="desc" rows="2"></textarea>
+  <h2 style="margin-top:16px">اقلام درخواستي خود را وارد کنيد </h2>
+  <div id="items"></div>
+  <div style="margin-top:10px;display:flex;gap:8px"><button class="ghost" id="add" type="button">افزودن قلم</button></div>
+  <div style="margin-top:16px;display:flex;gap:8px"><button id="save">ذخیرهٔ پیش‌نویس</button></div>
+  <div id="m"></div>
+</div>
+<div class="card" id="attBox" style="display:none">
+  <h2>ضمائم</h2>
+  <p class="muted">عکس، PDF، اکسل یا ورد؛ هر فایل حداکثر ۲۰ مگابایت، حداکثر ۱۰ فایل.</p>
+  <div id="attList" class="muted">در حال بارگذاری…</div>
+  <div class="row" style="margin-top:10px">
+    <input type="file" id="attFile" accept=".png,.jpg,.jpeg,.pdf,.xlsx,.xls,.docx,.doc">
+    <button class="ghost" id="attUp" type="button">افزودن فایل</button>
+  </div>
+  <div id="attMsg"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const editId = new URLSearchParams(location.search).get('id');
+  const me = await requireLogin();
+  if (!me) return;
+  const units = await api('/purchasing/my-units/');
+  unit.innerHTML = (units.data || []).map(u => `<option value="${u.id}">${esc(u.hospital_name)} - ${esc(u.name)}</option>`).join('');
+  function addItem(it = {}) {
+    const d = document.createElement('div');
+    d.className = 'row'; d.style.marginTop = '8px';
+    d.innerHTML = `<input placeholder="نام جنس را وارد کنيد " value="${esc(it.name || '')}">
+      <input placeholder="تعداد" value="${esc(it.quantity || '')}">
+      <input placeholder="واحد کالا" value="${esc(it.unit_of_measure || '')}">
+      <input placeholder="توضیحات" value="${esc(it.description || '')}">
+      <button class="ghost" type="button">حذف</button>`;
+    d.querySelector('button').onclick = () => d.remove();
+    items.appendChild(d);
+  }
+  if (editId) {
+    const r = await api(`/purchasing/requests/${editId}/`);
+    if (r.ok) {
+      ttl.textContent = 'ویرایش درخواست';
+      subject.value = r.data.subject; desc.value = r.data.description;
+      unit.value = r.data.unit;
+      (r.data.items || []).forEach(addItem);
+    }
+  }
+  if (!items.children.length) addItem();
+  add.onclick = () => addItem();
+
+  async function loadAttachments() {
+    if (!editId) return;
+    attBox.style.display = '';
+    const r = await api(`/purchasing/requests/${editId}/attachments/`);
+    const rows = r.ok ? r.data : [];
+    attList.innerHTML = rows.length ? rows.map(a => `<div class="reg-row">
+        <div style="flex:1">${esc(a.original_name)} <span class="muted small">(${(a.size / 1024).toFixed(0)} کیلوبایت · ${esc(a.uploaded_by_name)})</span></div>
+        <a class="ghost btn" target="_blank" href="/api/purchasing/attachments/${a.id}/">دریافت</a>
+        <button class="danger" data-id="${a.id}">حذف</button>
+      </div>`).join('') : '<div class="muted">فایلی ضمیمه نشده است.</div>';
+    attList.querySelectorAll('button[data-id]').forEach(btn => btn.onclick = async () => {
+      if (!await askYesNo('این فایل حذف شود؟')) return;
+      const rr = await api(`/purchasing/attachments/${btn.dataset.id}/`, {method: 'DELETE'});
+      if (rr.ok) loadAttachments(); else msg(attMsg, errText(rr.data), false);
+    });
+  }
+  attUp.onclick = async () => {
+    const f = attFile.files[0];
+    if (!f) { msg(attMsg, 'فایل را انتخاب کنید.', false); return; }
+    const fd = new FormData();
+    fd.append('file', f);
+    const r = await api(`/purchasing/requests/${editId}/attachments/`, {method: 'POST', body: fd});
+    if (r.ok) { attFile.value = ''; msg(attMsg, 'فایل اضافه شد.', true); loadAttachments(); }
+    else msg(attMsg, errText(r.data), false);
+  };
+  await loadAttachments();
+  save.onclick = async () => {
+    const rows = [...items.querySelectorAll('.row')].map(d => {
+      const i = d.querySelectorAll('input');
+      return {name: i[0].value, quantity: i[1].value, unit_of_measure: i[2].value, description: i[3].value};
+    }).filter(x => x.name.trim());
+    const body = {unit: Number(unit.value), subject: subject.value, description: desc.value, items: rows};
+    const r = editId
+      ? await api(`/purchasing/requests/${editId}/`, {method: 'PATCH', json: body})
+      : await api('/purchasing/requests/', {method: 'POST', json: body});
+    if (!r.ok) { msg(m, errText(r.data), false); return; }
+    location.href = `/ui/requests/view/?id=${r.data.id}`;
+  };
+})();
+</script>
+{% endblock %}

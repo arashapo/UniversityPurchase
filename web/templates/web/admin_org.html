@@ -1,0 +1,123 @@
+﻿{% extends "web/base.html" %}
+{% block nav %}org{% endblock %}
+{% block title %}ساختار سازمانی{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+  <h1 style="margin:0">ساختار سازمانی</h1>
+  <button id="addHospitalToggle" type="button" style="display:none">＋ افزودن بیمارستان/ مرکز بهداشت / دانشکده  </button>
+</div>
+<div class="card" id="hospitalForm" style="display:none">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+    <h2 style="margin:0">تعریف بیمارستان جدید</h2>
+    <button type="button" class="ghost" id="cancelHospital">انصراف</button>
+  </div>
+  <div class="row">
+    <div><label>نام بیمارستان</label><input id="hn" autocomplete="off"></div>
+    <div><label>کد بیمارستان</label><input id="hc" autocomplete="off"></div>
+  </div>
+  <div style="margin-top:10px"><button id="addHospital" type="button">ثبت بیمارستان</button></div>
+</div>
+<div class="card">
+  <h2>بیمارستان و واحد</h2>
+  <div class="row"><div><label>بیمارستان</label><select id="h"></select></div></div>
+  <div id="units" class="muted" style="margin-top:10px"></div>
+  <hr style="border:0;border-top:1px solid var(--line2);margin:16px 0">
+  <div class="row">
+    <div><label>نام واحد</label><input id="un"></div>
+    <div><label>کد واحد</label><input id="uc"></div>
+    <div><label>واحد والد (اختیاری)</label><select id="up"></select></div>
+  </div>
+  <div style="margin-top:10px"><button id="addUnit">افزودن واحد</button></div>
+</div>
+<div class="card">
+  <h2>عضویت کاربر در واحد</h2>
+  <div class="row">
+    <div><label>کاربر</label><select id="mu"></select></div>
+    <div><label>واحد</label><select id="mv"></select></div>
+    <div><label><input type="checkbox" id="mp" style="width:auto"> واحد اصلی</label></div>
+  </div>
+  <div style="margin-top:10px"><button id="addMember">افزودن عضویت</button></div>
+</div>
+<div class="card" id="gmOnly">
+  <h2>مدیران محلی <span class="muted">(فقط مدیر کل)</span></h2>
+  <div class="row"><div><label>کاربر</label><select id="lu"></select></div></div>
+  <div style="margin-top:10px"><button id="addLm">تعیین مدیر محلی برای بیمارستان انتخابی</button></div>
+  <div id="lms" style="margin-top:12px"></div>
+</div>
+<div id="m"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const me = await requireLogin();
+  if (!me) return;
+  const isGM = me.is_general_manager === true;
+  if (!isGM) gmOnly.style.display = 'none';
+  else addHospitalToggle.style.display = 'inline-flex';
+  const list = (r) => (r.data && (r.data.results || r.data)) || [];
+  async function loadHospitals(selectedId = null) {
+    const hs = list(await api('/org/hospitals/'));
+    h.innerHTML = hs.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+    if (selectedId !== null && hs.some(x => String(x.id) === String(selectedId))) h.value = String(selectedId);
+    await loadAll();
+  }
+  async function loadAll() {
+    const hid = h.value;
+    const units = list(await api(`/org/units/?hospital=${hid}`));
+    up.innerHTML = '<option value="">—</option>' + units.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+    mv.innerHTML = units.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+    units_.innerHTML = units.length ? `<table><tr><th>واحد</th><th>کد</th><th>والد</th></tr>` +
+      units.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.code)}</td><td>${esc((units.find(x => x.id === u.parent) || {}).name || '—')}</td></tr>`).join('') + `</table>`
+      : 'هنوز واحدی ثبت نشده است.';
+    const users = list(await api('/accounts/users/?status=approved'));
+    const inHospital = users.filter(u => String(u.hospital) === hid);
+    mu.innerHTML = inHospital.map(u => `<option value="${u.id}">${esc(u.first_name)} ${esc(u.last_name)} (${esc(u.national_code)})</option>`).join('');
+    lu.innerHTML = users.map(u => `<option value="${u.id}">${esc(u.first_name)} ${esc(u.last_name)} (${esc(u.national_code)})</option>`).join('');
+    if (isGM) {
+      const lm = list(await api(`/org/local-managers/?hospital=${hid}`));
+      lms.innerHTML = lm.length ? '<table><tr><th>مدیر محلی</th><th></th></tr>' + lm.map(x =>
+        `<tr><td>${esc((users.find(u => u.id === x.user) || {}).first_name || '')} ${esc((users.find(u => u.id === x.user) || {}).last_name || '')}</td><td><button class="ghost" data-revoke="${x.id}">لغو</button></td></tr>`).join('') + '</table>' : 'مدیر محلی‌ای ثبت نشده.';
+    }
+  }
+  const units_ = document.getElementById('units');
+  h.onchange = loadAll;
+  addUnit.onclick = async () => {
+    const r = await api('/org/units/', {method: 'POST', json: {hospital: Number(h.value), name: un.value, code: uc.value,
+      parent: up.value ? Number(up.value) : null}});
+    if (r.ok) { msg(m, 'واحد اضافه شد.', true); loadAll(); } else msg(m, errText(r.data), false);
+  };
+  addMember.onclick = async () => {
+    const r = await api('/org/memberships/', {method: 'POST', json: {user: Number(mu.value), unit: Number(mv.value), is_primary: mp.checked}});
+    if (r.ok) { msg(m, 'عضویت ثبت شد.', true); } else msg(m, errText(r.data), false);
+  };
+  if (isGM) {
+    addHospitalToggle.onclick = () => {
+      hospitalForm.style.display = hospitalForm.style.display === 'none' ? 'block' : 'none';
+      if (hospitalForm.style.display !== 'none') hn.focus();
+    };
+    cancelHospital.onclick = () => { hospitalForm.style.display = 'none'; };
+    addHospital.onclick = async () => {
+      const name = hn.value.trim();
+      const code = hc.value.trim();
+      if (!name || !code) { msg(m, 'نام و کد بیمارستان را وارد کنید.', false); return; }
+      const r = await api('/org/hospitals/', {method: 'POST', json: {name, code}});
+      if (r.ok) {
+        hn.value = ''; hc.value = ''; hospitalForm.style.display = 'none';
+        msg(m, 'بیمارستان ایجاد شد.', true); await loadHospitals(r.data.id);
+      } else msg(m, errText(r.data), false);
+    };
+    addLm.onclick = async () => {
+      const r = await api('/org/local-managers/', {method: 'POST', json: {user: Number(lu.value), hospital: Number(h.value)}});
+      if (r.ok) { msg(m, 'مدیر محلی تعیین شد.', true); loadAll(); } else msg(m, errText(r.data), false);
+    };
+    lms.onclick = async (e) => {
+      const id = e.target.dataset.revoke;
+      if (!id) return;
+      const r = await api(`/org/local-managers/${id}/revoke/`, {method: 'POST'});
+      if (r.ok) { msg(m, 'لغو شد.', true); loadAll(); } else msg(m, errText(r.data), false);
+    };
+  }
+  await loadHospitals();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,358 @@
+﻿{% extends "web/base.html" %}
+{% block title %}درخواست{% endblock %}
+{% block content %}
+<style>
+.wf-banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-radius:14px;margin-bottom:18px;font-weight:600}
+.wf-banner.cur{background:#E6F2F0;color:#085A51}.wf-banner.ok{background:#DCFCE7;color:#166534}
+.wf-banner.bad{background:#FEE2E2;color:#991B1B}.wf-banner.idle{background:var(--line2);color:#334}
+.tree{list-style:none;margin:0;padding:0}
+.tree>li{position:relative;padding-inline-start:48px;padding-bottom:14px}
+.tree>li::before{content:'';position:absolute;inset-inline-start:15px;top:34px;bottom:-2px;width:2px;background:#D5DCE5}
+.tree>li:last-child::before{display:none}
+.tree>li.done::before{background:#16A34A}
+.dot{position:absolute;inset-inline-start:0;top:4px;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;background:#fff;border:2px solid #D5DCE5;color:var(--muted)}
+.done>.dot{background:#16A34A;border-color:#16A34A;color:#fff}
+.cur>.dot{background:var(--accent);border-color:var(--accent);color:#fff;animation:pulse 1.8s infinite}
+.rej>.dot{background:#B91C1C;border-color:#B91C1C;color:#fff}
+.can>.dot{background:#9AA7B5;border-color:#9AA7B5;color:#fff}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(11,122,110,.45)}70%{box-shadow:0 0 0 10px rgba(11,122,110,0)}100%{box-shadow:0 0 0 0 rgba(11,122,110,0)}}
+.nd{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:#fff}
+.done>.nd{border-color:#BBF7D0;background:#F6FEF9}
+.cur>.nd{border:2px solid var(--accent);background:#F2FAF8}
+.rej>.nd{border-color:#FCA5A5;background:#FFF7F7}
+.pend>.nd,.can>.nd{border-style:dashed;background:#FAFBFC}
+.nd .who{flex:1 1 200px;min-width:0}
+.branch{list-style:none;margin:8px 0 0;padding:0;padding-inline-start:20px;border-inline-start:2px solid #D5DCE5}
+.branch li{position:relative;padding:6px 0 6px 0;padding-inline-start:20px}
+.branch li::before{content:'';position:absolute;inset-inline-start:0;top:20px;width:16px;height:2px;background:#D5DCE5}
+.branch .rf{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);font-size:13px}
+.sheetwrap{background:#E9EDF2;border-radius:14px;padding:16px;text-align:center;overflow:auto}
+.sheetwrap img{width:100%;max-width:794px;height:auto;background:#fff;box-shadow:0 4px 18px rgba(16,32,48,.18);border-radius:4px}
+</style>
+<div id="root"><div class="muted">در حال بارگذاری…</div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const id = new URLSearchParams(location.search).get('id');
+  const me = await requireLogin();
+  if (!me) return;
+  const root = document.getElementById('root');
+
+  async function load() {
+    const r = await api(`/purchasing/requests/${id}/`);
+    if (!r.ok) { root.innerHTML = `<div class="msg err">${esc(errText(r.data))}</div>`; return; }
+    await render(r.data);
+  }
+
+
+  const fa = (iso) => { try { return new Date(iso).toLocaleString('fa-IR-u-ca-persian', {dateStyle: 'short', timeStyle: 'short'}); } catch (e) { return ''; } };
+  const faDate = (iso) => { try { return new Date(iso).toLocaleDateString('fa-IR-u-ca-persian'); } catch (e) { return ''; } };
+
+  // ---------- ساختار درختی گردش ----------
+  function renderTree(q) {
+    const aps = q.approvals || [];
+    const cur = q.status === 'submitted' ? aps.find(a => a.status === 'pending') : null;
+    let banner;
+    if (q.status === 'draft') banner = ['idle', 'این درخواست هنوز ثبت نشده است؛ پس از «ثبت برای تأیید»، مسیر گردش و امضاها در همین‌جا نمایش داده می‌شود.'];
+    else if (q.status === 'approved') banner = ['ok', '✔ درخواست تأیید نهایی شد و همهٔ مراحل امضا شده‌اند.'];
+    else if (q.status === 'returned') {
+      const rj = aps.find(a => a.status === 'rejected');
+      banner = ['bad', `درخواست برگشت خورد${rj ? ' — توسط ' + rj.approver_name + (rj.comment ? ': ' + rj.comment : '') : ''}. اکنون در اختیار ثبت‌کننده است.`];
+    } else if (cur) banner = ['cur', `اکنون در اختیار: ${cur.approver_name} (${cur.label || 'مرحلهٔ ' + cur.order})`];
+    else banner = ['idle', 'وضعیت گردش مشخص نیست.'];
+
+    const nodes = [];
+    if (q.status === 'draft') {
+      nodes.push(`<li class="pend"><div class="dot">۰</div><div class="nd"><div class="who"><b>ثبت‌کننده</b><div class="muted">${esc(q.requester_name)}</div></div></div></li>`);
+    }
+    aps.forEach(a => {
+      const cls = a.status === 'approved' ? 'done' : a.status === 'rejected' ? 'rej' : a.status === 'cancelled' ? 'can' : (cur && cur.id === a.id ? 'cur' : 'pend');
+      let state;
+      if (a.status === 'approved') state = `<span class="badge b-green">امضا شد</span> <span class="muted small">${esc(fa(a.signed_at))}</span>`;
+      else if (a.status === 'rejected') state = `<span class="badge b-red">رد شد</span> <span class="muted small">${esc(fa(a.decided_at))}</span>`;
+      else if (a.status === 'cancelled') state = `<span class="badge b-gray">لغو شد</span>`;
+      else if (cls === 'cur') state = `<span class="badge b-blue">اکنون در اختیار ایشان است</span>`;
+      else state = `<span class="badge b-gray">منتظر رسیدن نوبت</span>`;
+      const refs = (a.referrals || []).map(r => `<li><div class="rf">ارجاع تخصصی به <b>${esc(r.expert_name)}</b> —
+        ${r.status === 'answered' ? `<span class="badge b-green">پاسخ داد</span><div class="muted">${esc(r.opinion)}</div>` : `<span class="badge b-amber">در انتظار نظر</span>`}</div></li>`).join('');
+      nodes.push(`<li class="${cls}"><div class="dot">${a.order === 0 ? '✓' : a.order}</div>
+        <div class="nd"><div class="who"><b>${a.order === 0 ? 'ثبت‌کننده' : esc(a.label || 'مرحلهٔ ' + a.order)}</b>
+          <div>${esc(a.approver_name)}</div><div>${state}</div>${a.comment ? `<div class="muted small">«${esc(a.comment)}»</div>` : ''}</div></div>
+        ${refs ? `<ul class="branch">${refs}</ul>` : ''}</li>`);
+    });
+    return `<div class="wf-banner ${banner[0]}">${esc(banner[1])}</div><ol class="tree">${nodes.join('')}</ol>`;
+  }
+
+  // ---------- تصویر برگه (ساخت PNG در مرورگر؛ بدون iframe) ----------
+  async function toDataUri(url) {
+    if (!url) return '';
+    if (url.startsWith('data:')) return url;
+    try {
+      const r = await fetch(url, {credentials: 'same-origin'});
+      if (!r.ok) return '';
+      const b = await r.blob();
+      return await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = () => res(''); f.readAsDataURL(b); });
+    } catch (e) { return ''; }
+  }
+  function h(tag, style, content, attrs) {
+    const n = document.createElement(tag);
+    if (style) n.setAttribute('style', style);
+    if (attrs) Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+    (Array.isArray(content) ? content : [content]).forEach(c => {
+      if (c === null || c === undefined || c === '') return;
+      n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return n;
+  }
+  const FONT = "font-family:Tahoma,'Segoe UI',Arial,sans-serif;";
+  function buildSheet(d, q, sigs) {
+    const W = 794, cell = 'border:1px solid #9AA7B5;padding:6px 8px;text-align:right;vertical-align:top;font-size:13px;';
+    const root = h('div', `${FONT}direction:rtl;width:${W}px;box-sizing:border-box;padding:40px 44px;background:#fff;color:#12202B;font-size:13px;line-height:1.8;`);
+    root.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+    root.appendChild(h('div', 'display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0B7A6E;padding-bottom:12px;', [
+      h('div', '', [h('div', 'font-size:20px;font-weight:bold;', d.hospital_name), h('div', 'white-space:pre-wrap;color:#55657A;', d.header_text)]),
+      d.logo ? h('img', 'max-height:70px;max-width:160px;', '', {src: d.logo}) : '']));
+    root.appendChild(h('div', 'text-align:center;font-size:18px;font-weight:bold;margin:16px 0 8px;', d.title));
+    root.appendChild(h('div', 'display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between;margin-bottom:6px;', [
+      h('span', '', `شمارهٔ درخواست: ${d.number || '— (پیش‌نویس)'}`), h('span', '', `تاریخ: ${d.date}`),
+      h('span', '', `واحد: ${d.unit}`), h('span', '', `ثبت‌کننده: ${d.requester}`)]));
+    root.appendChild(h('div', 'margin-bottom:4px;', [h('b', '', 'موضوع: '), d.subject]));
+    if (d.description) root.appendChild(h('div', 'white-space:pre-wrap;margin-bottom:6px;', d.description));
+    const tbl = h('table', 'width:100%;border-collapse:collapse;margin-top:10px;');
+    tbl.appendChild(h('tr', 'background:var(--line2);', ['ردیف', 'شرح قلم', 'تعداد', 'واحد', 'توضیحات'].map(t => h('th', cell, t))));
+    d.items.forEach((it, i) => tbl.appendChild(h('tr', '', [String(i + 1), it.name, it.quantity, it.unit_of_measure, it.description].map(t => h('td', cell + 'white-space:pre-wrap;', t || '')))));
+    root.appendChild(tbl);
+
+    // امضاها: امضای ثبت‌کننده زیر برگه، سپس هر تأییدکننده در محل خودش
+    const box = (title, name, sig, note, tone) => h('div', `width:200px;border:1px solid ${tone || '#C9D2DC'};border-radius:8px;padding:8px;text-align:center;box-sizing:border-box;`, [
+      h('div', 'font-size:12px;color:#55657A;', title),
+      h('div', 'height:64px;display:flex;align-items:center;justify-content:center;', sig ? h('img', 'max-width:170px;max-height:60px;', '', {src: sig}) : h('span', 'color:#9AA7B5;font-size:11px;', note || 'در انتظار امضا')),
+      h('div', 'font-weight:bold;font-size:13px;', name)]);
+    const aps = q.approvals || [];
+    const rq = aps.find(a => a.order === 0);
+    root.appendChild(h('div', 'margin-top:26px;font-weight:bold;', 'امضای ثبت‌کننده'));
+    root.appendChild(h('div', 'margin-top:6px;display:flex;', box('ثبت‌کننده', q.requester_name, rq ? sigs[rq.id] : '', 'پس از ثبت امضا می‌شود')));
+    const rest = aps.filter(a => a.order !== 0);
+    if (rest.length) {
+      root.appendChild(h('div', 'margin-top:18px;font-weight:bold;', 'امضای تأییدکنندگان'));
+      const grid = h('div', 'margin-top:6px;display:flex;flex-wrap:wrap;gap:12px;');
+      rest.forEach(a => {
+        const tone = a.status === 'approved' ? '#16A34A' : a.status === 'rejected' ? '#B91C1C' : '#C9D2DC';
+        const note = a.status === 'rejected' ? 'رد شد' : a.status === 'cancelled' ? 'لغو شد' : 'در انتظار امضا';
+        grid.appendChild(box(a.label || `مرحلهٔ ${a.order}`, a.approver_name, sigs[a.id], note, tone));
+      });
+      root.appendChild(grid);
+    }
+    if (d.footer_text) root.appendChild(h('div', 'margin-top:24px;border-top:1px solid #C9D2DC;padding-top:8px;font-size:12px;color:#55657A;white-space:pre-wrap;', d.footer_text));
+    return {node: root, width: W};
+  }
+  async function sheetToPng(node, width) {
+    const stage = h('div', 'position:fixed;left:-20000px;top:0;');
+    stage.appendChild(node.cloneNode(true));
+    document.body.appendChild(stage);
+    if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
+    const height = Math.ceil(stage.firstChild.getBoundingClientRect().height) + 2;
+    document.body.removeChild(stage);
+    const xhtml = new XMLSerializer().serializeToString(node);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject x="0" y="0" width="${width}" height="${height}">${xhtml}</foreignObject></svg>`;
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('svg')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+    const scale = 2, c = document.createElement('canvas');
+    c.width = width * scale; c.height = height * scale;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.scale(scale, scale); ctx.drawImage(img, 0, 0);
+    return c.toDataURL('image/png');
+  }
+  let sheetSeq = 0;
+  async function drawSheet(q) {
+    const seq = ++sheetSeq, boxEl = document.getElementById('sheetBox');
+    if (!boxEl) return;
+    const r = await api(`/purchasing/requests/${id}/sheet/`);
+    if (!r.ok) { boxEl.textContent = errText(r.data); return; }
+    const d = r.data, sigs = {};
+    await Promise.all((q.approvals || []).map(async a => { if (a.signature_url) sigs[a.id] = await toDataUri(a.signature_url); }));
+    const {node, width} = buildSheet(d, q, sigs);
+    if (seq !== sheetSeq || !document.getElementById('sheetBox')) return;
+    try {
+      const png = await sheetToPng(node, width);
+      if (seq !== sheetSeq) return;
+      const cur = document.getElementById('sheetBox');
+      cur.className = ''; cur.innerHTML = `<img alt="برگهٔ درخواست خرید" src="${png}">`;
+      const dl = document.getElementById('sheetDl'); document.getElementById('sheetDlA').href = png; dl.style.display = 'block';
+    } catch (e) {
+      // مرورگرهای قدیمی: همان برگه به‌صورت مستقیم (نه iframe) نشان داده می‌شود
+      const cur = document.getElementById('sheetBox'); cur.className = ''; cur.innerHTML = ''; cur.appendChild(node);
+    }
+  }
+
+  // به‌روزرسانی خودکار: با هر امضا یا تغییر وضعیت، تصویر برگه و مسیر گردش تازه می‌شود
+  let lastSig = '';
+  const sigOf = (q) => JSON.stringify([q.status, q.cycle, (q.approvals || []).map(a => [a.id, a.status, !!a.signature_url, (a.referrals || []).map(r => r.status)])]);
+  setInterval(async () => {
+    if (document.hidden) return;
+    const a = document.activeElement;
+    if (a && ['TEXTAREA', 'INPUT', 'SELECT'].includes(a.tagName) && a.value) return;
+    const r = await api(`/purchasing/requests/${id}/`);
+    if (r.ok && sigOf(r.data) !== lastSig) render(r.data);
+  }, 20000);
+
+  async function render(q) {
+    lastSig = sigOf(q);
+    const isOwner = q.requester === me.id;
+    const editable = ['draft', 'returned'].includes(q.status);
+    const pending = (q.approvals || []).find(a => a.status === 'pending');
+    const myTurn = q.status === 'submitted' && pending && pending.approver === me.id;
+    const isBuyer = me.approved_role === 'purchaser' && me.hospital === q.hospital;
+    const myReferrals = [];
+    (q.approvals || []).forEach(a => (a.referrals || []).forEach(r => {
+      if (r.expert === me.id && r.status === 'pending') myReferrals.push(r);
+    }));
+
+    let h = `<div class="card">
+      <div class="row"><div><h1>${esc(q.subject)}</h1>
+        <div class="muted">شماره: ${esc(q.number || '—')} · ${esc(q.hospital_name)} · ${esc(q.unit_name)} · ثبت‌کننده: ${esc(q.requester_name)}</div></div>
+        <div>${badge(q.status)}</div></div>
+      <p>${esc(q.description)}</p>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        ${isOwner && editable ? `<button data-act="submit">ثبت برای تأیید</button><a class="btn ghost" href="/ui/requests/new/?id=${q.id}">ویرایش</a>` : ''}
+        ${isOwner && (q.status === 'draft' || q.status === 'submitted') ? `<button class="danger" data-act="delete">حذف درخواست</button>` : ''}
+        ${q.status !== 'draft' ? `<a class="btn ghost" target="_blank" href="/api/purchasing/requests/${q.id}/print/?copy=store">چاپ نسخه انبار</a>
+        <a class="btn ghost" target="_blank" href="/api/purchasing/requests/${q.id}/print/?copy=accounting">چاپ نسخه حسابداری</a>` : ''}
+      </div></div>`;
+
+    h += `<div class="card"><h2>مسیر گردش درخواست</h2><div id="tree">${renderTree(q)}</div></div>`;
+    h += `<div class="card"><div class="row" style="align-items:center"><h2 style="margin:0">برگهٔ درخواست و امضاها</h2>
+        <div style="flex:0 0 auto;display:none" id="sheetDl"><a class="btn ghost" id="sheetDlA" download="request-${esc(q.number || q.id)}.png">دریافت تصویر برگه</a></div></div>
+      <div class="sheetwrap" style="margin-top:12px"><div id="sheetBox" class="muted">در حال ساخت تصویر برگه…</div></div></div>`;
+
+    h += `<div class="card"><h2>اقلام</h2>
+      <table><tr><th>شرح قلم</th><th>تعداد</th><th>واحد</th><th>توضیحات</th></tr>
+      ${(q.items || []).map(i => `<tr><td>${esc(i.name)}</td><td>${esc(i.quantity)}</td><td>${esc(i.unit_of_measure)}</td><td>${esc(i.description)}</td></tr>`).join('')}
+      </table></div>`;
+
+    h += `<div class="card"><h2>پيوست فايل </h2>
+      <p class="muted">عکس، PDF، اکسل یا ورد؛ هر فایل حداکثر ۲۰ مگابایت، حداکثر ۱۰ فایل. فقط ثبت‌کننده و تأییدکنندگان این درخواست به ضمائم دسترسی دارند.</p>
+      <div id="attList" class="muted">در حال بارگذاری…</div>
+      <div class="row" style="margin-top:10px">
+        <input type="file" id="attFile" accept=".png,.jpg,.jpeg,.pdf,.xlsx,.xls,.docx,.doc">
+        <button class="ghost" type="button" id="attUp">افزودن فایل</button>
+      </div>
+      <div id="attMsg"></div></div>`;
+
+    if (myReferrals.length) {
+      h += myReferrals.map(r => `<div class="card"><h2>ارجاع تخصصی</h2>
+        <div class="muted" style="margin-bottom:8px">یادداشت ارجاع‌دهنده: ${esc(r.note || '—')}</div>
+        <label>نظر تخصصی شما</label><textarea id="op-${r.id}" rows="3"></textarea>
+        <div style="margin-top:10px"><button data-act="answer" data-ref="${r.id}">ثبت نظر</button></div></div>`).join('');
+    }
+
+    if (myTurn) {
+      h += `<div class="card"><h2>نوبت شماست</h2>
+        <label>نظر (اختیاری)</label><textarea id="cmt" rows="2"></textarea>
+        <div style="margin-top:10px;display:flex;gap:8px"><button data-act="approve">تأیید و امضا</button></div>
+        <label>علت رد (فقط برای رد)</label><input id="reason">
+        <div style="margin-top:10px"><button class="danger" data-act="reject">رد و برگشت به ثبت‌کننده</button></div>
+        <hr style="border:0;border-top:1px solid var(--line2);margin:16px 0">
+        <h2>ارجاع به کارشناس</h2>
+        <div class="row"><div><label>کارشناس</label><select id="ex"><option value="">در حال بارگذاری…</option></select></div>
+        <div><label>یادداشت</label><input id="exnote"></div></div>
+        <div style="margin-top:10px"><button class="ghost" data-act="refer">ارجاع</button></div></div>`;
+      const ex = await api('/purchasing/my-experts/');
+      const sel = document.getElementById('ex');
+      if (sel) sel.innerHTML = (ex.data || []).length
+        ? (ex.data || []).map(x => `<option value="${x.id}">${esc(x.name)} (${esc(x.unit)})</option>`).join('')
+        : '<option value="">کارشناسی در زیرمجموعهٔ شما نیست</option>';
+    }
+
+    if (isBuyer && q.status === 'approved' && q.procurement_status !== 'delivered_full') {
+      h += `<div class="card"><h2>کارپردازی</h2>
+        <div class="row"><div><label>نوع ثبت</label><select id="pkind">
+          <option value="purchase_status">وضعیت خرید</option><option value="supply_status">وضعیت تأمین کالا</option>
+          <option value="progress">میزان پیشرفت</option><option value="delivery_partial">تحویل جزئی</option>
+          <option value="delivery_full">تحویل کامل</option><option value="note">یادداشت</option></select></div>
+        <div><label>درصد (برای پیشرفت)</label><input id="pperc" inputmode="numeric"></div></div>
+        <label>متن</label><input id="ptext">
+        <div style="margin-top:10px"><button data-act="proc">ثبت</button></div></div>`;
+    }
+
+    if ((q.procurement_entries || []).length) {
+      h += `<div class="card"><h2>سوابق کارپردازی</h2><div class="muted" style="margin-bottom:8px">وضعیت فعلی: ${esc(PROC[q.procurement_status] || '')} · پیشرفت: ${q.progress_percent}٪</div>
+        <table><tr><th>نوع</th><th>متن</th><th>ثبت‌کننده</th><th>زمان</th></tr>` +
+        q.procurement_entries.map(e => `<tr><td>${esc(e.kind_label)}${e.percent !== null ? ' (' + e.percent + '٪)' : ''}</td>
+          <td>${esc(e.text)}</td><td>${esc(e.author_name)}</td><td>${esc(e.created_at.slice(0, 16).replace('T', ' '))}</td></tr>`).join('') +
+        `</table></div>`;
+    }
+    root.innerHTML = h;
+    drawSheet(q);
+    loadAttachments(q.id);
+  }
+
+  async function loadAttachments(reqId) {
+    const box = document.getElementById('attList');
+    if (!box) return;
+    const r = await api(`/purchasing/requests/${reqId}/attachments/`);
+    if (!r.ok) { document.getElementById('attUp').style.display = 'none'; box.innerHTML = '<div class="muted">دسترسی به ضمائم ندارید.</div>'; return; }
+    const rows = r.data || [];
+    box.innerHTML = rows.length ? rows.map(a => `<div class="reg-row">
+        <div style="flex:1">${esc(a.original_name)} <span class="muted small">(${(a.size / 1024).toFixed(0)} کیلوبایت · ${esc(a.uploaded_by_name)})</span></div>
+        <a class="ghost btn" target="_blank" href="/api/purchasing/attachments/${a.id}/">دریافت</a>
+        <button class="danger" data-id="${a.id}">حذف</button>
+      </div>`).join('') : '<div class="muted">فایلی ضمیمه نشده است.</div>';
+    box.querySelectorAll('button[data-id]').forEach(btn => btn.onclick = async () => {
+      if (!await askYesNo('این فایل حذف شود؟')) return;
+      const rr = await api(`/purchasing/attachments/${btn.dataset.id}/`, {method: 'DELETE'});
+      if (rr.ok) loadAttachments(reqId); else alert(errText(rr.data));
+    });
+    const up = document.getElementById('attUp');
+    up.onclick = async () => {
+      const f = document.getElementById('attFile').files[0];
+      if (!f) { msg(document.getElementById('attMsg'), 'فایل را انتخاب کنید.', false); return; }
+      const fd = new FormData();
+      fd.append('file', f);
+      const rr = await api(`/purchasing/requests/${reqId}/attachments/`, {method: 'POST', body: fd});
+      if (rr.ok) { document.getElementById('attFile').value = ''; loadAttachments(reqId); }
+      else msg(document.getElementById('attMsg'), errText(rr.data), false);
+    };
+  }
+
+  root.onclick = async (e) => {
+    const act = e.target.dataset.act;
+    if (!act) return;
+    let r = null;
+    if (act === 'submit') r = await api(`/purchasing/requests/${id}/submit/`, {method: 'POST'});
+    if (act === 'approve') r = await api(`/purchasing/requests/${id}/approve/`, {method: 'POST', json: {comment: document.getElementById('cmt').value}});
+    if (act === 'reject') {
+      const reason = document.getElementById('reason').value;
+      if (!reason.trim()) { alert('علت رد را بنویسید.'); return; }
+      r = await api(`/purchasing/requests/${id}/reject/`, {method: 'POST', json: {reason}});
+    }
+    if (act === 'refer') {
+      const expert = document.getElementById('ex').value;
+      if (!expert) { alert('کارشناس را انتخاب کنید.'); return; }
+      r = await api(`/purchasing/requests/${id}/refer/`, {method: 'POST', json: {expert: Number(expert), note: document.getElementById('exnote').value}});
+    }
+    if (act === 'answer') {
+      const opinion = document.getElementById('op-' + e.target.dataset.ref).value;
+      if (!opinion.trim()) { alert('نظر تخصصی را بنویسید.'); return; }
+      r = await api(`/purchasing/requests/${id}/answer-referral/`, {method: 'POST', json: {referral: Number(e.target.dataset.ref), opinion}});
+    }
+    if (act === 'proc') {
+      r = await api(`/purchasing/requests/${id}/procurement/`, {method: 'POST', json: {
+        kind: document.getElementById('pkind').value, text: document.getElementById('ptext').value,
+        percent: document.getElementById('pperc').value === '' ? null : Number(document.getElementById('pperc').value)}});
+    }
+    if (act === 'delete') {
+      if (!window.confirm('این درخواست حذف شود؟')) return;
+      r = await api(`/purchasing/requests/${id}/`, {method: 'DELETE'});
+      if (r.ok) { location.href = '/ui/'; return; }
+    }
+    if (r && !r.ok) alert(errText(r.data));
+    else if (r) load();
+  };
+
+  await load();
+})();
+</script>
+{% endblock %}

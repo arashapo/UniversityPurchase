@@ -1,0 +1,72 @@
+{% extends "web/base.html" %}
+{% block nav %}appearance{% endblock %}
+{% block title %}تغییرات صفحه{% endblock %}
+{% block content %}
+<h1>تغییرات صفحه</h1>
+<div class="card">
+  <h2>تم برنامه</h2>
+  <p class="muted">تم انتخابی برای همهٔ کاربران سامانه اعمال می‌شود.</p>
+  <div id="themes" style="display:flex;gap:12px;flex-wrap:wrap"></div>
+  <div id="m1"></div>
+</div>
+<div class="card">
+  <h2>تصویر پس‌زمینهٔ صفحهٔ ورود</h2>
+  <p class="muted">PNG یا JPG، حداکثر ۳ مگابایت. تصویر پشت کادر ورود نمایش داده می‌شود.</p>
+  <div id="bgBox" style="border:1px dashed var(--line);border-radius:12px;min-height:140px;display:flex;align-items:center;justify-content:center;background:var(--bg);margin-bottom:12px;overflow:hidden">
+    <img id="bgImg" alt="پس‌زمینه" style="display:none;max-width:100%;max-height:220px">
+    <span id="bgNone" class="muted">تصویری ثبت نشده است.</span>
+  </div>
+  <div class="row"><input type="file" id="bgFile" accept="image/png,image/jpeg"><button id="bgUp">آپلود تصویر</button><button class="ghost" id="bgDel">حذف تصویر</button></div>
+  <div id="m2"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const me = await requireLogin();
+  if (!me) return;
+  if (!me.is_general_manager) { location.href = '/ui/'; return; }
+  const SW = {light: ['#F3F5F8', '#0B7A6E'], dark: ['#0E151C', '#14B8A6'], fantasy: ['#FDF4FF', '#C026D3'], blue: ['#EEF3FB', '#1D4ED8'], red: ['#FBF1F1', '#B91C1C']};
+  function showBg(d) {
+    if (d.has_background) {
+      bgImg.src = d.background_url;
+      bgImg.style.display = ''; bgNone.style.display = 'none';
+    } else { bgImg.style.display = 'none'; bgNone.style.display = ''; }
+  }
+  function showThemes(d) {
+    themes.innerHTML = d.themes.map(t => {
+      const sw = SW[t.value] || ['#eee', '#999'];
+      const on = t.value === d.theme;
+      return `<button class="${on ? '' : 'ghost'}" data-t="${esc(t.value)}" style="height:auto;padding:10px 16px;gap:10px;${on ? '' : ''}">
+        <span style="display:inline-block;width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,${sw[0]} 50%,${sw[1]} 50%);border:1px solid rgba(0,0,0,.2)"></span>
+        ${esc(t.label)}${on ? ' ✓' : ''}</button>`;
+    }).join('');
+  }
+  const s = await api('/accounts/site-settings/');
+  if (s.ok) { showThemes(s.data); showBg(s.data); }
+  themes.onclick = async (e) => {
+    const t = e.target.closest('[data-t]');
+    if (!t) return;
+    const r = await api('/accounts/site-settings/', {method: 'PUT', json: {theme: t.dataset.t}});
+    if (r.ok) { document.documentElement.dataset.theme = r.data.theme; showThemes(r.data); msg(m1, 'تم تغییر کرد.', true); }
+    else msg(m1, errText(r.data), false);
+  };
+  bgFile.onchange = () => {
+    const f = bgFile.files[0];
+    if (f) { bgImg.src = URL.createObjectURL(f); bgImg.style.display = ''; bgNone.style.display = 'none'; }
+  };
+  bgUp.onclick = async () => {
+    if (!bgFile.files[0]) { msg(m2, 'تصویر را انتخاب کنید.', false); return; }
+    const fd = new FormData();
+    fd.append('image', bgFile.files[0]);
+    const r = await api('/accounts/site-settings/background/', {method: 'POST', body: fd});
+    if (r.ok) { bgFile.value = ''; showBg(r.data); msg(m2, 'تصویر پس‌زمینه ثبت شد.', true); } else msg(m2, errText(r.data), false);
+  };
+  bgDel.onclick = async () => {
+    if (!await askYesNo('تصویر پس‌زمینه حذف شود؟')) return;
+    const r = await api('/accounts/site-settings/background/', {method: 'DELETE'});
+    if (r.ok) { showBg(r.data); msg(m2, 'تصویر حذف شد.', true); } else msg(m2, errText(r.data), false);
+  };
+})();
+</script>
+{% endblock %}

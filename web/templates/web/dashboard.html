@@ -1,0 +1,141 @@
+﻿{% extends "web/base.html" %}
+{% block nav %}dashboard{% endblock %}
+{% block title %}داشبورد{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between;margin-bottom:12px">
+  <div>
+    <h1>داشبورد</h1>
+    <div class="muted" id="today"></div>
+  </div>
+</div>
+<div id="banner"></div>
+<div class="hero">
+  <div>
+    <div class="small" style="opacity:.85">خوش آمدید</div>
+    <div style="font-size:22px;font-weight:700" id="hello">—</div>
+    <div id="heroSub" style="opacity:.9"></div>
+  </div>
+  <div class="row" style="flex:0 0 auto">
+    <a class="btn btn-white" href="/ui/requests/new/">◀ درخواست جدید خود راثبت کنيد </a>
+  </div>
+</div>
+<div class="grid" id="stats"></div>
+<div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px;align-items:start">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <h2 style="margin:0">آخرین درخواست‌ها</h2>
+      <div class="tabs" id="tabs">
+        <button data-f="all" class="on">همه</button>
+        <button data-f="submitted">در انتظار</button>
+        <button data-f="returned">برگشتی</button>
+        <button data-f="approved">تکمیل‌شده</button>
+      </div>
+    </div>
+    <div id="list" class="muted">در حال بارگذاری…</div>
+    <div style="text-align:center;margin-top:12px"><a href="/ui/reports/">مشاهدهٔ همهٔ درخواست‌ها</a></div>
+  </div>
+  <div>
+    <div class="card" id="queue">
+      <h2>کارتابل تأیید</h2>
+      <div id="queueList" class="muted">در حال بارگذاری…</div>
+    </div>
+    <div class="card" id="regs" style="display:none">
+      <h2>ثبت‌نام‌های در انتظار تأیید</h2>
+      <div id="regList"></div>
+      <div id="regMsg"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const me = await requireLogin();
+  if (!me) return;
+  const fa = (d, opts) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', opts).format(d);
+  today.textContent = fa(new Date(), {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+  hello.textContent = `${me.first_name} ${me.last_name}، ${me.is_general_manager ? 'مدیر کل' : me.is_manager ? 'مدیر محلی' : me.approved_role === 'purchaser' ? 'کارپرداز' : 'کاربر'}`;
+  if (me.approval_status !== 'approved' && !me.is_general_manager) {
+    banner.innerHTML = '<div class="msg err">حساب شما هنوز تأیید نشده است. پس از تأیید مدیر محلی، امکانات فعال می‌شود.</div>';
+  }
+
+  const r = await api('/purchasing/requests/');
+  const list_ = r.ok ? (r.data.results || r.data) : [];
+  const isMine = x => {
+    const p = (x.approvals || []).find(a => a.status === 'pending');
+    return x.status === 'submitted' && p && p.approver === me.id;
+  };
+  const mine = list_.filter(isMine);
+  const count = s => list_.filter(x => x.status === s).length;
+  heroSub.textContent = mine.length
+    ? `${mine.length} درخواست منتظر تأیید شماست.`
+    : 'فعلاً چیزی منتظر تأیید شما نیست.';
+
+  const card = (label, n, bg, fg, icon) => `<div class="card">
+    <div class="stat-icon" style="background:${bg};color:${fg}">${icon}</div>
+    <div class="stat" style="margin-top:12px">${n}</div>
+    <div class="muted">${label}</div></div>`;
+  stats.innerHTML = [
+    card('در انتظار تأیید شما', mine.length, '#FEF3C7', '#92400E', '⏱'),
+    card('در جریان', count('submitted'), '#E6F2F0', '#0B7A6E', '☰'),
+    card('برگشتی برای اصلاح', count('returned'), '#FEE2E2', '#991B1B', '↺'),
+    card('تأییدشده', count('approved'), '#DCFCE7', '#166534', '✓'),
+  ].join('');
+
+  function renderTable(filter) {
+    let rows = list_;
+    if (filter === 'submitted') rows = list_.filter(x => x.status === 'submitted');
+    if (filter === 'returned') rows = list_.filter(x => x.status === 'returned');
+    if (filter === 'approved') rows = list_.filter(x => x.status === 'approved');
+    list.innerHTML = rows.length ? `<table><tr><th>شماره</th><th>موضوع</th><th>واحد</th><th>تاریخ</th><th>وضعیت</th></tr>` +
+      rows.slice(0, 20).map(x => `<tr>
+        <td><a href="/ui/requests/view/?id=${x.id}">${esc(x.number || 'پیش‌نویس')}</a></td>
+        <td>${esc(x.subject)}</td>
+        <td class="muted">${esc(x.unit_name)}</td>
+        <td class="muted">${x.submitted_at ? fa(new Date(x.submitted_at), {dateStyle: 'short'}) : '—'}</td>
+        <td>${badge(x.status)}</td></tr>`).join('') + `</table>`
+      : 'موردی برای نمایش نیست.';
+  }
+  document.getElementById('tabs').onclick = (e) => {
+    const f = e.target.dataset.f;
+    if (!f) return;
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
+    renderTable(f);
+  };
+  renderTable('all');
+
+  queueList.innerHTML = mine.length
+    ? mine.map(x => `<div class="reg-row"><div style="flex:1"><a href="/ui/requests/view/?id=${x.id}">${esc(x.subject)}</a>
+        <div class="muted small">${esc(x.requester_name)} · ${esc(x.number)}</div></div>${badge('submitted')}</div>`).join('')
+    : 'فعلاً چیزی منتظر تأیید شما نیست.';
+
+  const pr = await api('/accounts/users/?status=pending');
+  if (pr.ok) {
+    const users = pr.data.results || pr.data;
+    regs.style.display = '';
+    const ROLE = {normal_user: 'کاربر عادی', manager: 'مدیر', purchaser: 'کارپرداز', warehouse_keeper: 'انباردار'};
+    regList.innerHTML = users.length ? users.map(u => `<div class="reg-row">
+        <div class="avatar">${esc((u.first_name || '')[0] || '')}${esc((u.last_name || '')[0] || '')}</div>
+        <div style="flex:1"><b>${esc(u.first_name)} ${esc(u.last_name)}</b>
+          <div class="muted small">نقش درخواستی: ${esc(ROLE[u.requested_role] || '—')}</div></div>
+        <button class="ghost" data-act="reject" data-id="${u.id}">رد</button>
+        <button data-act="approve" data-id="${u.id}" data-role="${esc(u.requested_role || 'normal_user')}">تأیید</button>
+      </div>`).join('') : '<div class="muted">ثبت‌نام جدیدی منتظر نیست.</div>';
+  }
+  regList.onclick = async (e) => {
+    const act = e.target.dataset.act;
+    const id = e.target.dataset.id;
+    if (!act) return;
+    let res;
+    if (act === 'approve') {
+      res = await api(`/accounts/users/${id}/approve/`, {method: 'POST', json: {approved_role: e.target.dataset.role}});
+    } else {
+      const reason = window.prompt('علت رد ثبت‌نام را بنویسید:');
+      if (!reason || !reason.trim()) return;
+      res = await api(`/accounts/users/${id}/reject/`, {method: 'POST', json: {reason}});
+    }
+    if (res.ok) location.reload(); else msg(regMsg, errText(res.data), false);
+  };
+})();
+</script>
+{% endblock %}

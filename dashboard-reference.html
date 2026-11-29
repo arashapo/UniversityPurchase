@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>داشبورد</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+a{color:inherit}
+.nav:hover{background:rgba(255,255,255,.07)}
+.nav:focus-visible{outline:2px solid #ffffff;outline-offset:2px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #2563EB;outline-offset:2px}
+</style>
+</helmet>
+<div dir="rtl" lang="fa" style="min-height: 1400px; background: #F3F5F8; font-family: 'Vazirmatn', system-ui, sans-serif; color: #12202B; font-size: 14px; line-height: 1.7; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<!-- ============ Sidebar ============ -->
+<aside style="flex: 0 0 272px; max-width: 100%; box-sizing: border-box; background: #0C2A36; color: #C9D8E0; padding: 24px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 0 6px">
+<div style="width: 44px; height: 44px; border-radius: 14px; background: {{ accent }}; color: #ffffff; display: flex; align-items: center; justify-content: center">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z" /><path d="M8 6H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-1" /><path d="m9 14 2.2 2.2L15.5 12" /></svg>
+</div>
+<div style="display: flex; flex-direction: column; line-height: 1.4">
+<span style="font-size: 17px; font-weight: 700; color: #ffffff">سامانه درخواست خرید</span>
+<span style="font-size: 12px; color: #9FB4C0">دانشگاه علوم پزشکی</span>
+</div>
+</div>
+
+<div style="background: rgba(255,255,255,.07); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; color: #9FB4C0">بیمارستان فعال</span>
+<span style="font-size: 14px; font-weight: 600; color: #ffffff">بیمارستان نمونه ۱</span>
+<span style="font-size: 12px; color: #9FB4C0">مدیر محلی</span>
+</div>
+
+<nav aria-label="منوی اصلی" style="display: flex; flex-direction: column; gap: 4px">
+<a class="nav" href="#" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-weight: 600; background: rgba(255,255,255,.12); color: #ffffff">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{ accentLight }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /></svg>
+<span>داشبورد</span>
+</a>
+<a class="nav" href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-weight: 500; color: #C9D8E0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M12 12v6M9 15h6" /></svg>
+<span>ثبت درخواست جدید</span>
+</a>
+<a class="nav" href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-weight: 500; color: #C9D8E0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>
+<span>درخواست‌های من</span>
+</a>
+<a class="nav" href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-weight: 500; color: #C9D8E0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.5" /></svg>
+<span>کارتابل تأیید</span>
+<span style="margin-inline-start: auto; min-width: 22px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; background: {{ accentLight }}; color: #0C2A36; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">۵</span>
+</a>
+<a class="nav" href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-weight: 500; color: #C9D8E0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" /><path d="M3 7.5 12 12l9-4.5M12 12v9" /></svg>
+<span>کارپردازی</span>
+</a>
+<a class="nav" href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-weight: 500; color: #C9D8E0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6" /></svg>
+<span>گزارش‌ها</span>
+</a>
+
+<span style="font-size: 12px; color: #9FB4C0; padding: 16px 14px 4px">مدیریت</span>
+
+<a class="nav" href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-weight: 500; color: #C9D8E0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 5a3 3 0 0 1 0 6M18 14.5c1.8.9 3 2.7 3 5.5" /></svg>
+<span>کاربران و ثبت‌نام‌ها</span>
+<span style="margin-inline-start: auto; min-width: 22px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; background: {{ accentLight }}; color: #0C2A36; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">۳</span>
+</a>
+<a class="nav" href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-weight: 500; color: #C9D8E0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
+<span>تنظیم زنجیرهٔ تأیید</span>
+</a>
+</nav>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.07)">
+<div style="width: 40px; height: 40px; border-radius: 50%; background: {{ accentLight }}; color: #0C2A36; font-weight: 700; display: flex; align-items: center; justify-content: center">ع.م</div>
+<div style="display: flex; flex-direction: column; line-height: 1.4; flex: 1 1 auto; min-width: 0">
+<span style="font-weight: 600; color: #ffffff">علی محمدی</span>
+<span style="font-size: 12px; color: #9FB4C0">مدیر محلی</span>
+</div>
+<button type="button" aria-label="خروج از حساب" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #C9D8E0; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="m10 8-4 4 4 4M6 12h10" /></svg>
+</button>
+</div>
+</aside>
+
+<!-- ============ Content ============ -->
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px; display: flex; flex-direction: column; gap: 24px">
+
+<!-- Header -->
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; line-height: 1.4">داشبورد</h1>
+<span style="color: #55657A">یکشنبه، ۲۴ آبان ۱۴۰۵</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<label style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; box-sizing: border-box; background: #ffffff; border: 1px solid #E3E8EF; border-radius: 14px; color: #55657A; min-width: 240px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+<input type="search" aria-label="جستجو در درخواست‌ها" placeholder="جستجوی شماره یا موضوع درخواست" style="border: 0; outline-offset: 6px; background: transparent; flex: 1 1 auto; min-width: 0; font-size: 14px; color: #12202B" />
+</label>
+<button type="button" aria-label="اعلان‌ها" style="position: relative; width: 44px; height: 44px; border: 1px solid #E3E8EF; border-radius: 14px; background: #ffffff; color: #12202B; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 21h4" /></svg>
+<span style="position: absolute; top: 10px; inset-inline-start: 11px; width: 9px; height: 9px; border-radius: 50%; background: #DC2626; border: 2px solid #ffffff"></span>
+</button>
+<button type="button" style="height: 44px; padding: 0 20px; border: 0; border-radius: 14px; background: {{ accent }}; color: #ffffff; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+<span>درخواست جدید</span>
+</button>
+</div>
+</header>
+
+<!-- Hero -->
+<section style="position: relative; overflow: hidden; border-radius: 22px; background: {{ accentDeep }}; color: #ffffff; padding: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px">
+<svg width="360" height="100%" viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5" aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 0; height: 100%; pointer-events: none"><circle cx="40" cy="100" r="60" /><circle cx="40" cy="100" r="100" /><circle cx="40" cy="100" r="140" /><circle cx="40" cy="100" r="180" /><circle cx="40" cy="100" r="220" /></svg>
+<div style="position: relative; flex: 1 1 360px; display: flex; flex-direction: column; gap: 8px; max-width: 640px">
+<span style="font-size: 13px; color: rgba(255,255,255,.85)">خوش آمدید</span>
+<h2 style="margin: 0; font-size: 24px; font-weight: 700; line-height: 1.6">علی محمدی، ۵ درخواست منتظر تأیید شماست</h2>
+<p style="margin: 0; color: rgba(255,255,255,.88)">۳ درخواست ثبت‌نام کاربر جدید هم برای تأیید در بیمارستان شما ثبت شده است.</p>
+</div>
+<div style="position: relative; display: flex; flex-wrap: wrap; gap: 12px">
+<button type="button" style="height: 44px; padding: 0 22px; border: 0; border-radius: 14px; background: #ffffff; color: #12202B; font-size: 14px; font-weight: 700; cursor: pointer">رفتن به کارتابل</button>
+<button type="button" style="height: 44px; padding: 0 22px; border: 1px solid rgba(255,255,255,.55); border-radius: 14px; background: transparent; color: #ffffff; font-size: 14px; font-weight: 600; cursor: pointer">بررسی ثبت‌نام‌ها</button>
+</div>
+</section>
+
+<!-- Stats -->
+<section aria-label="خلاصه وضعیت" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px">
+<div style="background: #ffffff; border: 1px solid #E3E8EF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(16,32,48,.04), 0 8px 24px rgba(16,32,48,.05)">
+<div style="width: 44px; height: 44px; border-radius: 14px; background: #FEF3C7; color: #92400E; display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+</div>
+<div style="display: flex; flex-direction: column; line-height: 1.4">
+<span style="font-size: 32px; font-weight: 700">۵</span>
+<span style="color: #55657A">در انتظار تأیید شما</span>
+</div>
+</div>
+<div style="background: #ffffff; border: 1px solid #E3E8EF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(16,32,48,.04), 0 8px 24px rgba(16,32,48,.05)">
+<div style="width: 44px; height: 44px; border-radius: 14px; background: {{ accentSoft }}; color: {{ accent }}; display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>
+</div>
+<div style="display: flex; flex-direction: column; line-height: 1.4">
+<span style="font-size: 32px; font-weight: 700">۱۲</span>
+<span style="color: #55657A">درخواست‌های در جریان</span>
+</div>
+</div>
+<div style="background: #ffffff; border: 1px solid #E3E8EF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(16,32,48,.04), 0 8px 24px rgba(16,32,48,.05)">
+<div style="width: 44px; height: 44px; border-radius: 14px; background: #FEE2E2; color: #991B1B; display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
+</div>
+<div style="display: flex; flex-direction: column; line-height: 1.4">
+<span style="font-size: 32px; font-weight: 700">۲</span>
+<span style="color: #55657A">برگشت‌خورده برای اصلاح</span>
+</div>
+</div>
+<div style="background: #ffffff; border: 1px solid #E3E8EF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(16,32,48,.04), 0 8px 24px rgba(16,32,48,.05)">
+<div style="width: 44px; height: 44px; border-radius: 14px; background: #DCFCE7; color: #166534; display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+</div>
+<div style="display: flex; flex-direction: column; line-height: 1.4">
+<span style="font-size: 32px; font-weight: 700">۳۸</span>
+<span style="color: #55657A">تکمیل‌شده در سال ۱۴۰۵</span>
+</div>
+</div>
+</section>
+
+<!-- Two columns -->
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px">
+
+<!-- Requests table -->
+<section style="flex: 999 1 520px; min-width: 0; background: #ffffff; border: 1px solid #E3E8EF; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 1px 2px rgba(16,32,48,.04), 0 8px 24px rgba(16,32,48,.05)">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">آخرین درخواست‌ها</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; background: #F3F5F8; border-radius: 14px">
+<button type="button" aria-pressed="true" style="height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: #ffffff; color: #12202B; font-weight: 600; box-shadow: 0 1px 2px rgba(16,32,48,.08); cursor: pointer">همه</button>
+<button type="button" aria-pressed="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: #55657A; font-weight: 500; cursor: pointer">در انتظار</button>
+<button type="button" aria-pressed="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: #55657A; font-weight: 500; cursor: pointer">برگشتی</button>
+<button type="button" aria-pressed="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: #55657A; font-weight: 500; cursor: pointer">تکمیل‌شده</button>
+</div>
+</div>
+
+<div style="overflow-x: auto">
+<div role="table" aria-label="آخرین درخواست‌های خرید" style="min-width: 760px; display: flex; flex-direction: column">
+<div role="row" style="display: grid; grid-template-columns: 128px minmax(190px, 1fr) 120px 104px 116px 150px; gap: 16px; align-items: center; padding: 0 12px 10px; border-bottom: 1px solid #E3E8EF; font-size: 12px; font-weight: 600; color: #55657A">
+<span role="columnheader">شماره</span>
+<span role="columnheader">موضوع</span>
+<span role="columnheader">واحد</span>
+<span role="columnheader">تاریخ</span>
+<span role="columnheader">مرحله</span>
+<span role="columnheader">وضعیت</span>
+</div>
+<sc-for list="{{ rows }}" as="row" hint-placeholder-count="5">
+<div role="row" style="display: grid; grid-template-columns: 128px minmax(190px, 1fr) 120px 104px 116px 150px; gap: 16px; align-items: center; padding: 14px 12px; border-bottom: 1px solid #EEF1F5; min-height: 44px">
+<span role="cell" style="font-weight: 600; font-variant-numeric: tabular-nums">{{ row.number }}</span>
+<span role="cell" style="font-weight: 500">{{ row.title }}</span>
+<span role="cell" style="color: #55657A">{{ row.unit }}</span>
+<span role="cell" style="color: #55657A">{{ row.date }}</span>
+<span role="cell" style="display: flex; gap: 4px; align-items: center" aria-label="{{ row.stepLabel }}">
+<sc-for list="{{ row.segs }}" as="seg" hint-placeholder-count="6">
+<span style="flex: 1 1 0; height: 6px; border-radius: 3px; background: {{ seg.bg }}"></span>
+</sc-for>
+</span>
+<span role="cell"><span style="display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 14px; font-size: 12px; font-weight: 600; background: {{ row.chipBg }}; color: {{ row.chipFg }}">{{ row.status }}</span></span>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; justify-content: center">
+<a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; color: {{ accent }}; font-weight: 600; text-decoration: none">مشاهدهٔ همهٔ درخواست‌ها</a>
+</div>
+</section>
+
+<!-- Side column -->
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+
+<!-- Workflow timeline -->
+<section style="background: #ffffff; border: 1px solid #E3E8EF; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 1px 2px rgba(16,32,48,.04), 0 8px 24px rgba(16,32,48,.05)">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">پیگیری زندهٔ گردش تأیید</h2>
+<span style="color: #55657A; font-size: 13px">۱۴۰۵۰۸-۰۰۴۷ · خرید تجهیزات پایش بیمار</span>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{ steps }}" as="step" hint-placeholder-count="6">
+<div style="display: flex; gap: 14px">
+<div style="display: flex; flex-direction: column; align-items: center; flex: 0 0 32px">
+<sc-if value="{{ step.isDone }}" hint-placeholder-val="{{ true }}">
+<div style="width: 32px; height: 32px; border-radius: 50%; background: {{ accent }}; color: #ffffff; display: flex; align-items: center; justify-content: center">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+</div>
+</sc-if>
+<sc-if value="{{ step.isCurrent }}" hint-placeholder-val="{{ false }}">
+<div style="width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; border: 2px solid {{ accent }}; background: {{ accentSoft }}; display: flex; align-items: center; justify-content: center">
+<span style="width: 10px; height: 10px; border-radius: 50%; background: {{ accent }}"></span>
+</div>
+</sc-if>
+<sc-if value="{{ step.isTodo }}" hint-placeholder-val="{{ false }}">
+<div style="width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; border: 2px solid #D5DCE6; background: #ffffff; color: #55657A; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{ step.num }}</div>
+</sc-if>
+<div style="flex: 1 1 auto; width: 2px; min-height: 22px; background: {{ step.lineBg }}"></div>
+</div>
+<div style="flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-bottom: 18px">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-weight: 600; color: {{ step.titleColor }}">{{ step.title }}</span>
+<span style="font-size: 12px; color: #55657A">{{ step.meta }}</span>
+<sc-if value="{{ step.isCurrent }}" hint-placeholder-val="{{ false }}">
+<span style="margin-top: 6px; align-self: flex-start; display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; background: #FEF3C7; color: #92400E; font-size: 12px; font-weight: 600">ارجاع به کارشناس</span>
+</sc-if>
+</div>
+<sc-if value="{{ step.isDone }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px">
+<div style="width: 64px; height: 34px; border: 1px dashed #B7C2D0; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #12202B">
+<svg width="44" height="22" viewBox="0 0 44 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16C7 3 12 3 11 13c-.5 5 4 6 7-2s6-10 7-3c.6 4 3 5 5 0s4-5 5 1l2 5" /></svg>
+</div>
+<span style="font-size: 12px; color: #55657A">امضا ثبت شد</span>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<!-- Pending registrations -->
+<section style="background: #ffffff; border: 1px solid #E3E8EF; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 1px 2px rgba(16,32,48,.04), 0 8px 24px rgba(16,32,48,.05)">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">ثبت‌نام‌های در انتظار تأیید</h2>
+<sc-for list="{{ people }}" as="p" hint-placeholder-count="3">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid #EEF1F5">
+<div style="width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%; background: {{ accentSoft }}; color: {{ accent }}; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ p.initials }}</div>
+<div style="flex: 1 1 120px; display: flex; flex-direction: column; line-height: 1.5; min-width: 0">
+<span style="font-weight: 600">{{ p.name }}</span>
+<span style="font-size: 12px; color: #55657A">{{ p.role }}</span>
+</div>
+<div style="display: flex; gap: 8px">
+<button type="button" style="height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: {{ accent }}; color: #ffffff; font-weight: 600; cursor: pointer">تأیید</button>
+<button type="button" style="height: 44px; padding: 0 18px; border: 1px solid #D5DCE6; border-radius: 12px; background: #ffffff; color: #12202B; font-weight: 600; cursor: pointer">رد</button>
+</div>
+</div>
+</sc-for>
+</section>
+
+</div>
+</div>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0B7A6E","options":["#0B7A6E","#2F5BD3","#7B3FB8","#B4492C"]},"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#0B7A6E';
+    const mix = (pct, other) => 'color-mix(in srgb, ' + accent + ' ' + pct + '%, ' + other + ')';
+    const track = '#D5DCE6';
+
+    const chips = {
+      wait: { bg: '#FEF3C7', fg: '#92400E' },
+      proc: { bg: '#DBEAFE', fg: '#1E3A8A' },
+      back: { bg: '#FEE2E2', fg: '#991B1B' },
+      done: { bg: '#DCFCE7', fg: '#166534' }
+    };
+    const raw = [
+      { number: '۱۴۰۵۰۸-۰۰۴۷', title: 'خرید تجهیزات پایش بیمار', unit: 'بخش ICU', date: '۱۴۰۵/۰۸/۲۴', done: 3, chip: 'wait', status: 'در انتظار تأیید' },
+      { number: '۱۴۰۵۰۸-۰۰۴۶', title: 'تأمین مواد مصرفی آزمایشگاه', unit: 'آزمایشگاه', date: '۱۴۰۵/۰۸/۲۳', done: 6, chip: 'proc', status: 'در کارپردازی' },
+      { number: '۱۴۰۵۰۸-۰۰۴۵', title: 'تعمیر دستگاه اکسیژن‌ساز', unit: 'تأسیسات', date: '۱۴۰۵/۰۸/۲۲', done: 1, chip: 'back', status: 'برگشت‌خورده' },
+      { number: '۱۴۰۵۰۷-۰۰۴۲', title: 'خرید لوازم اداری', unit: 'دفتر پرستاری', date: '۱۴۰۵/۰۷/۳۰', done: 6, chip: 'done', status: 'تحویل کامل' },
+      { number: '۱۴۰۵۰۷-۰۰۴۰', title: 'خرید ست جراحی', unit: 'اتاق عمل', date: '۱۴۰۵/۰۷/۲۸', done: 2, chip: 'wait', status: 'در انتظار تأیید' }
+    ];
+    const faDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+    const fa = (n) => String(n).split('').map((d) => faDigits[Number(d)]).join('');
+    const rows = raw.map((r) => ({
+      number: r.number,
+      title: r.title,
+      unit: r.unit,
+      date: r.date,
+      status: r.status,
+      chipBg: chips[r.chip].bg,
+      chipFg: chips[r.chip].fg,
+      stepLabel: fa(r.done) + ' مرحله از ۶ تأیید شده',
+      segs: [0, 1, 2, 3, 4, 5].map((i) => ({ bg: i < r.done ? accent : track }))
+    }));
+
+    const stepRaw = [
+      { title: 'سرپرست بخش', meta: 'مریم رضایی · ۱۴۰۵/۰۸/۲۴ ساعت ۰۸:۱۵', kind: 'done' },
+      { title: 'مدیر پرستاری', meta: 'حسین کریمی · ۱۴۰۵/۰۸/۲۴ ساعت ۰۹:۴۰', kind: 'done' },
+      { title: 'انباردار', meta: 'نرگس صالحی · ۱۴۰۵/۰۸/۲۴ ساعت ۱۱:۰۵', kind: 'done' },
+      { title: 'مسئول فنی', meta: 'نظر کارشناس تجهیزات پزشکی در انتظار است', kind: 'current' },
+      { title: 'مدیر مالی', meta: 'در انتظار مرحلهٔ قبل', kind: 'todo' },
+      { title: 'ریاست بیمارستان', meta: 'در انتظار مرحلهٔ قبل', kind: 'todo' }
+    ];
+    const steps = stepRaw.map((s, i) => ({
+      num: fa(i + 1),
+      title: s.title,
+      meta: s.meta,
+      isDone: s.kind === 'done',
+      isCurrent: s.kind === 'current',
+      isTodo: s.kind === 'todo',
+      titleColor: s.kind === 'todo' ? '#55657A' : '#12202B',
+      lineBg: i === stepRaw.length - 1 ? 'transparent' : (s.kind === 'done' ? accent : track)
+    }));
+
+    const people = [
+      { initials: 'ع.ن', name: 'علیرضا نوری', role: 'نقش درخواستی: کارپرداز' },
+      { initials: 'س.ح', name: 'سارا حیدری', role: 'نقش درخواستی: کاربر عادی' },
+      { initials: 'ک.ف', name: 'کامران فرهادی', role: 'نقش درخواستی: کاربر عادی' }
+    ];
+
+    return {
+      accent: accent,
+      accentSoft: mix(12, '#ffffff'),
+      accentLight: mix(55, '#ffffff'),
+      accentDeep: mix(72, '#04141A'),
+      rows: rows,
+      steps: steps,
+      people: people
+    };
+  }
+}
+</script>
+</body>
+</html>

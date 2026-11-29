@@ -1,0 +1,76 @@
+from django.test import Client, TestCase
+
+
+class UiTests(TestCase):
+    def test_pages_render(self):
+        client = Client()
+        for page in ["/ui/login/", "/ui/register/", "/ui/", "/ui/requests/new/",
+                     "/ui/requests/view/", "/ui/reports/", "/ui/print-template/", "/ui/signature/",
+                     "/ui/admin/users/", "/ui/admin/chain/", "/ui/admin/org/", "/ui/notifications/"]:
+            self.assertEqual(client.get(page).status_code, 200, page)
+
+    def test_public_org_list(self):
+        res = Client().get("/api/accounts/public-org/")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("hospitals", res.json())
+
+
+class ExpertListTests(TestCase):
+    def test_experts_requires_login(self):
+        self.assertEqual(Client().get("/api/purchasing/my-experts/").status_code, 403)
+
+
+class ForgotPasswordTests(TestCase):
+    def test_forgot_password_answers_same_for_unknown_code(self):
+        res = Client().post("/api/accounts/forgot-password/", {"national_code": "1234567890"}, content_type="application/json")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("detail", res.json())
+
+
+class AppearanceTests(TestCase):
+    def setUp(self):
+        from accounts.models import User
+        self.gm = User.objects.create_user(
+            national_code="1000000001", password="Strong-pass-123", first_name="م", last_name="ک",
+            is_general_manager=True, approval_status="approved",
+        )
+        self.other = User.objects.create_user(
+            national_code="1000000002", password="Strong-pass-123", first_name="ک", last_name="ع",
+            approval_status="approved",
+        )
+
+    def test_page_only_for_general_manager(self):
+        self.assertEqual(Client().get("/ui/admin/appearance/").status_code, 302)
+        c = Client()
+        c.force_login(self.other)
+        self.assertEqual(c.get("/ui/admin/appearance/").status_code, 302)
+        c.force_login(self.gm)
+        self.assertEqual(c.get("/ui/admin/appearance/").status_code, 200)
+
+    def test_theme_change_only_general_manager(self):
+        from rest_framework.test import APIClient
+        api = APIClient()
+        self.assertEqual(api.get("/api/accounts/site-settings/").status_code, 200)
+        api.force_authenticate(self.other)
+        self.assertEqual(api.put("/api/accounts/site-settings/", {"theme": "dark"}, format="json").status_code, 403)
+        api.force_authenticate(self.gm)
+        self.assertEqual(api.put("/api/accounts/site-settings/", {"theme": "dark"}, format="json").status_code, 200)
+        self.assertEqual(api.put("/api/accounts/site-settings/", {"theme": "nope"}, format="json").status_code, 400)
+        self.assertIn('data-theme="dark"', Client().get("/ui/login/").content.decode())
+
+    def test_background_upload_only_general_manager(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from rest_framework.test import APIClient
+        png = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+        api = APIClient()
+        api.force_authenticate(self.other)
+        res = api.post("/api/accounts/site-settings/background/",
+                       {"image": SimpleUploadedFile("b.png", png, content_type="image/png")}, format="multipart")
+        self.assertEqual(res.status_code, 403)
+        api.force_authenticate(self.gm)
+        res = api.post("/api/accounts/site-settings/background/",
+                       {"image": SimpleUploadedFile("b.png", png, content_type="image/png")}, format="multipart")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.data["has_background"])
+        self.assertEqual(Client().get("/api/accounts/site-settings/background/").status_code, 200)
+        self.assertEqual(api.delete("/api/accounts/site-settings/background/").data["has_background"], False)

@@ -1,0 +1,59 @@
+{% extends "web/base.html" %}
+{% block nav %}chain{% endblock %}
+{% block title %}گردش تأیید{% endblock %}
+{% block content %}
+<h1>گردش تأیید بیمارستان</h1>
+<div class="card">
+  <label>بیمارستان</label><select id="h"></select>
+  <p class="muted" style="margin-top:10px">حداقل ۶ مرحله لازم است. هر تأییدکننده باید کاربر تأییدشدهٔ همین بیمارستان باشد. امضای ثبت‌کننده به‌صورت خودکار اولین امضا است.</p>
+  <div id="steps"></div>
+  <div style="margin-top:12px;display:flex;gap:8px">
+    <button class="ghost" id="add">افزودن مرحله</button>
+    <button id="save">ذخیرهٔ گردش</button>
+  </div>
+  <div id="m"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const me = await requireLogin();
+  if (!me) return;
+  let users = [];
+  const hs = await api('/org/hospitals/');
+  h.innerHTML = ((hs.data && (hs.data.results || hs.data)) || []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  const ur = await api('/accounts/users/?status=approved');
+  users = (ur.data && (ur.data.results || ur.data)) || [];
+
+  function addRow(step = {}) {
+    const hospitalUsers = users.filter(u => String(u.hospital) === h.value);
+    const d = document.createElement('div');
+    d.className = 'row'; d.style.marginTop = '8px';
+    d.innerHTML = `<select>${hospitalUsers.map(u => `<option value="${u.id}" ${u.id === step.approver ? 'selected' : ''}>${esc(u.first_name)} ${esc(u.last_name)} (${esc(u.national_code)})</option>`).join('')}</select>
+      <input placeholder="عنوان مرحله (مثلاً انباردار)" value="${esc(step.label || '')}">
+      <button class="ghost" type="button">حذف</button>`;
+    d.querySelector('button').onclick = () => d.remove();
+    steps.appendChild(d);
+  }
+  async function load() {
+    steps.innerHTML = '';
+    const r = await api(`/purchasing/chains/${h.value}/`);
+    if (!r.ok) { msg(m, errText(r.data), false); return; }
+    r.data.forEach(s => addRow({approver: s.approver, label: s.label}));
+    if (!r.data.length) addRow();
+  }
+  h.onchange = load;
+  add.onclick = () => addRow();
+  save.onclick = async () => {
+    const rows = [...steps.querySelectorAll('.row')].map(d => {
+      const sel = d.querySelector('select');
+      return {approver: Number(sel.value), label: d.querySelector('input').value};
+    }).filter(x => x.approver);
+    const r = await api(`/purchasing/chains/${h.value}/`, {method: 'PUT', json: {steps: rows}});
+    if (r.ok) { msg(m, 'گردش ذخیره شد (' + r.data.length + ' مرحله).', true); load(); }
+    else msg(m, errText(r.data), false);
+  };
+  await load();
+})();
+</script>
+{% endblock %}

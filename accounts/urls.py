@@ -1,0 +1,36 @@
+from django.urls import path
+from rest_framework.routers import SimpleRouter
+
+from .views import (
+    AuditLogView,
+    ChangePasswordView,
+    OnlineUsersView,
+    LoginView,
+    ForgotPasswordView,
+    LogoutView,
+    PublicOrgView,
+    MeView,
+    RegisterView,
+    SignatureView,
+    SiteBackgroundView,
+    SiteSettingsView,
+    UserManagementViewSet,
+)
+
+router = SimpleRouter()
+router.register("users", UserManagementViewSet, basename="user")
+
+urlpatterns = [
+    path("register/", RegisterView.as_view()),
+    path("public-org/", PublicOrgView.as_view()),
+    path("forgot-password/", ForgotPasswordView.as_view()),
+    path("login/", LoginView.as_view()),
+    path("logout/", LogoutView.as_view()),
+    path("me/", MeView.as_view()),
+    path("me/signature/", SignatureView.as_view()),
+    path("site-settings/", SiteSettingsView.as_view()),
+    path("site-settings/background/", SiteBackgroundView.as_view()),
+    path("change-password/", ChangePasswordView.as_view()),
+    path("audit-log/", AuditLogView.as_view()),
+    path("online-users/", OnlineUsersView.as_view()),
+] + router.urls

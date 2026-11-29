@@ -1,0 +1,314 @@
+import os
+from zoneinfo import ZoneInfo
+
+from django.core.files.base import ContentFile
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied, ValidationError
+
+from organization.models import Hospital, OrgUnit, UnitMembership
+from organization.scope import is_general_manager
+from accounts.models import User
+from notifications.services import notify
+
+from .jalali import gregorian_to_jalali
+from .printing import template_snapshot
+from .models import (
+    ApprovalChainStep,
+    ExpertReferral,
+    HospitalNumberCounter,
+    PurchaseApproval,
+    ProcurementEntry,
+    PurchaseItem,
+    PurchaseRequest,
+)
+
+TEHRAN = ZoneInfo("Asia/Tehran")
+MIN_CHAIN_STEPS = 3
+Status = PurchaseRequest.Status
+ApprovalStatus = PurchaseApproval.Status
+
+
+def can_delete(req):
+    return req.status == Status.DRAFT or (
+        req.status == Status.SUBMITTED and req.first_viewed_at is None
+    )
+
+
+def can_edit(req):
+    return req.status in (Status.DRAFT, Status.RETURNED)
+
+
+def next_request_number(hospital, now=None):
+    local = (now or timezone.now()).astimezone(TEHRAN)
+    jy, jm, _ = gregorian_to_jalali(local.year, local.month, local.day)
+    with transaction.atomic():
+        Hospital.objects.select_for_update().get(pk=hospital.pk)
+        counter, _ = HospitalNumberCounter.objects.get_or_create(hospital=hospital, jyear=jy)
+        counter.last_seq += 1
+        counter.save(update_fields=["last_seq"])
+    return f"{jy}{jm:02d}-{counter.last_seq:04d}"
+
+
+def _replace_items(req, items):
+    req.items.all().delete()
+    for item in items:
+        PurchaseItem.objects.create(request=req, **item)
+
+
+@transaction.atomic
+def create_request(*, requester, unit, subject, description, items):
+    req = PurchaseRequest.objects.create(
+        hospital=unit.hospital, requester=requester, unit=unit,
+        subject=subject, description=description,
+    )
+    _replace_items(req, items)
+    return req
+
+
+@transaction.atomic
+def update_request(req, *, subject=None, description=None, unit=None, items=None):
+    if not can_edit(req):
+        raise ValidationError({"detail": "این درخواست در این وضعیت قابل ویرایش نیست."})
+    if subject is not None:
+        req.subject = subject
+    if description is not None:
+        req.description = description
+    if unit is not None:
+        req.unit = unit
+        req.hospital = unit.hospital
+    req.save()
+    if items is not None:
+        _replace_items(req, items)
+    return req
+
+
+def _chain_for(hospital):
+    return list(ApprovalChainStep.objects.filter(hospital=hospital).order_by("order").select_related("approver"))
+
+
+@transaction.atomic
+def submit_request(req):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
+    if not can_edit(req):
+        raise ValidationError({"detail": "این درخواست در این وضعیت قابل ثبت نیست."})
+    if not req.items.exists():
+        raise ValidationError({"items": "حداقل یک قلم لازم است."})
+    chain = _chain_for(req.hospital)
+    if len(chain) < MIN_CHAIN_STEPS:
+        raise ValidationError({"detail": f"گردش تأیید این بیمارستان باید حداقل {MIN_CHAIN_STEPS} مرحله داشته باشد."})
+    if req.status == Status.DRAFT:
+        req.number = next_request_number(req.hospital)
+        req.print_snapshot = template_snapshot(req.hospital)
+    if not req.requester.signature:
+        raise ValidationError({"detail": "ابتدا امضای خود را در پروفایل آپلود کنید."})
+    now = timezone.now()
+    req.cycle += 1
+    req.status = Status.SUBMITTED
+    req.submitted_at = now
+    req.save()
+    # امضای ثبت‌کننده اولین امضای زیر برگه است؛ هر بار ارسال یک امضای تازه ثبت می‌شود
+    requester_sig = PurchaseApproval.objects.create(
+        request=req, cycle=req.cycle, order=0, approver=req.requester,
+        label="ثبت‌کننده", status=ApprovalStatus.APPROVED, signed_at=now, decided_at=now,
+    )
+    _snapshot_signature(requester_sig, req.requester, f"{req.pk}-{req.cycle}-0")
+    for step in chain:
+        PurchaseApproval.objects.create(
+            request=req, cycle=req.cycle, order=step.order,
+            approver=step.approver, label=step.label,
+        )
+    notify(chain[0].approver, f"درخواست «{req.subject}» منتظر تأیید شماست.", f"/ui/requests/view/?id={req.pk}")
+    return req
+
+
+def _snapshot_signature(appr, user, base):
+    user.signature.open("rb")
+    data = user.signature.read()
+    user.signature.close()
+    ext = os.path.splitext(user.signature.name)[1] or ".png"
+    appr.signature.save(f"{base}{ext}", ContentFile(data), save=True)
+
+
+def _current_approval(req):
+    return req.approvals.filter(cycle=req.cycle, status=ApprovalStatus.PENDING).order_by("order").first()
+
+
+def _ensure_current_approver(req, user):
+    if req.status != Status.SUBMITTED:
+        raise ValidationError({"detail": "این درخواست در مرحلهٔ تأیید نیست."})
+    appr = _current_approval(req)
+    if appr is None:
+        raise ValidationError({"detail": "مرحلهٔ فعالی برای این درخواست وجود ندارد."})
+    if appr.approver_id != user.id:
+        raise PermissionDenied("نوبت تأیید این درخواست با شما نیست.")
+    return appr
+
+
+@transaction.atomic
+def approve_step(req, user, comment=""):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
+    appr = _ensure_current_approver(req, user)
+    if not user.signature:
+        raise ValidationError({"detail": "ابتدا امضای خود را در پروفایل آپلود کنید."})
+    user.signature.open("rb")
+    data = user.signature.read()
+    user.signature.close()
+    ext = os.path.splitext(user.signature.name)[1] or ".png"
+    # امضا کپی ثابت روی این مرحله می‌شود؛ تغییر امضای کاربر در آینده آن را تغییر نمی‌دهد
+    appr.signature.save(f"{req.pk}-{req.cycle}-{appr.order}{ext}", ContentFile(data), save=False)
+    now = timezone.now()
+    appr.status = ApprovalStatus.APPROVED
+    appr.comment = comment
+    appr.signed_at = now
+    appr.decided_at = now
+    appr.save()
+    last_order = (
+        req.approvals.filter(cycle=req.cycle).order_by("-order").values_list("order", flat=True).first()
+    )
+    link = f"/ui/requests/view/?id={req.pk}"
+    if appr.order == last_order:
+        req.status = Status.APPROVED
+        req.save(update_fields=["status", "updated_at"])
+        notify(req.requester, f"درخواست «{req.subject}» تأیید نهایی شد.", link)
+        for buyer in User.objects.filter(hospital=req.hospital, approved_role="purchaser", approval_status="approved", is_active=True):
+            notify(buyer, f"درخواست «{req.subject}» برای کارپردازی آماده است.", link)
+    else:
+        nxt = _current_approval(req)
+        if nxt is not None:
+            notify(nxt.approver, f"درخواست «{req.subject}» منتظر تأیید شماست.", link)
+    return req
+
+
+@transaction.atomic
+def reject_step(req, user, reason):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
+    appr = _ensure_current_approver(req, user)
+    if not reason or not reason.strip():
+        raise ValidationError({"reason": "علت مخالفت الزامی است."})
+    now = timezone.now()
+    appr.status = ApprovalStatus.REJECTED
+    appr.comment = reason
+    appr.decided_at = now
+    appr.save()
+    req.approvals.filter(cycle=req.cycle, status=ApprovalStatus.PENDING).update(
+        status=ApprovalStatus.CANCELLED
+    )
+    req.status = Status.RETURNED
+    req.save(update_fields=["status", "updated_at"])
+    notify(req.requester, f"درخواست «{req.subject}» برگشت خورد: {reason}", f"/ui/requests/view/?id={req.pk}")
+    return req
+
+
+def _descendant_unit_ids(unit_ids):
+    result = set()
+    frontier = set(unit_ids)
+    while frontier:
+        children = set(OrgUnit.objects.filter(parent_id__in=frontier).values_list("id", flat=True)) - result
+        result |= children
+        frontier = children
+    return result
+
+
+@transaction.atomic
+def refer_step(req, user, expert, note=""):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
+    appr = _ensure_current_approver(req, user)
+    my_units = list(UnitMembership.objects.filter(user=user, is_active=True).values_list("unit_id", flat=True))
+    targets = _descendant_unit_ids(my_units)
+    if not UnitMembership.objects.filter(user=expert, unit_id__in=targets, is_active=True).exists():
+        raise ValidationError({"expert": "کارشناس باید عضو یکی از واحدهای زیرمجموعهٔ شما باشد."})
+    referral = ExpertReferral.objects.create(approval=appr, expert=expert, referred_by=user, note=note)
+    notify(expert, f"یک درخواست برای نظر تخصصی به شما ارجاع شده: «{req.subject}».", f"/ui/requests/view/?id={req.pk}")
+    return referral
+
+
+@transaction.atomic
+def answer_referral(referral, user, opinion):
+    if referral.expert_id != user.id:
+        raise PermissionDenied("این ارجاع برای شما نیست.")
+    if referral.status == ExpertReferral.Status.ANSWERED:
+        raise ValidationError({"detail": "به این ارجاع قبلاً پاسخ داده شده است."})
+    if not opinion or not opinion.strip():
+        raise ValidationError({"opinion": "نظر تخصصی الزامی است."})
+    referral.opinion = opinion
+    referral.status = ExpertReferral.Status.ANSWERED
+    referral.answered_at = timezone.now()
+    referral.save()
+    notify(referral.referred_by, f"کارشناس به ارجاع «{referral.approval.request.subject}» پاسخ داد.",
+           f"/ui/requests/view/?id={referral.approval.request_id}")
+    return referral
+
+
+@transaction.atomic
+def mark_first_view(req, user):
+    if req.status == Status.SUBMITTED and req.first_viewed_at is None:
+        first = req.approvals.filter(cycle=req.cycle, order=1).first()
+        if first and first.approver_id == user.id:
+            req.first_viewed_at = timezone.now()
+            req.save(update_fields=["first_viewed_at"])
+
+
+@transaction.atomic
+def delete_request(req):
+    if not can_delete(req):
+        raise ValidationError({"detail": "این درخواست دیگر قابل حذف نیست."})
+    req.delete()
+
+
+@transaction.atomic
+def replace_chain(hospital, steps):
+    approvers = [s["approver"] for s in steps]
+    if len({a.pk for a in approvers}) != len(approvers):
+        raise ValidationError({"steps": "یک نفر نمی‌تواند در دو مرحله باشد."})
+    for a in approvers:
+        if a.hospital_id != hospital.pk or a.approval_status != "approved":
+            raise ValidationError({"steps": f"{a.first_name} {a.last_name} باید کاربر تأییدشدهٔ همین بیمارستان باشد."})
+    ApprovalChainStep.objects.filter(hospital=hospital).delete()
+    for i, s in enumerate(steps, start=1):
+        ApprovalChainStep.objects.create(
+            hospital=hospital, order=i, approver=s["approver"], label=s.get("label", ""),
+        )
+
+
+PROCUREMENT_STATUS_BY_KIND = {
+    "purchase_status": "purchased",
+    "supply_status": "supplied",
+    "delivery_partial": "delivered_partial",
+    "delivery_full": "delivered_full",
+}
+
+
+def can_procure(user, req):
+    if is_general_manager(user):
+        return True
+    return user.approved_role == "purchaser" and user.hospital_id == req.hospital_id
+
+
+@transaction.atomic
+def add_procurement_entry(req, user, kind, text="", percent=None):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
+    if req.status != Status.APPROVED:
+        raise ValidationError({"detail": "این درخواست هنوز تأیید نهایی نشده است."})
+    if not can_procure(user, req):
+        raise PermissionDenied("فقط کارپرداز همین بیمارستان می‌تواند این بخش را ثبت کند.")
+    if req.procurement_status == "delivered_full" and kind != "note":
+        raise ValidationError({"detail": "تحویل این درخواست کامل شده است؛ فقط یادداشت می‌توان ثبت کرد."})
+    if kind == "progress":
+        if percent is None:
+            raise ValidationError({"percent": "درصد پیشرفت را وارد کنید."})
+        req.progress_percent = percent
+    if kind == "note" and not (text or "").strip():
+        raise ValidationError({"text": "متن یادداشت الزامی است."})
+    if kind in PROCUREMENT_STATUS_BY_KIND:
+        req.procurement_status = PROCUREMENT_STATUS_BY_KIND[kind]
+    if kind == "delivery_full":
+        req.progress_percent = 100
+        req.completed_at = timezone.now()
+    entry = ProcurementEntry.objects.create(
+        request=req, author=user, kind=kind, text=text or "",
+        percent=percent if kind == "progress" else None,
+    )
+    req.save(update_fields=["procurement_status", "progress_percent", "completed_at", "updated_at"])
+    notify(req.requester, f"وضعیت کارپردازی «{req.subject}» به‌روز شد.", f"/ui/requests/view/?id={req.pk}")
+    return entry
