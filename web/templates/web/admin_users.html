@@ -24,10 +24,10 @@
 (async () => {
   const me = await requireLogin();
   if (!me) return;
-  const ROLE = {normal_user: 'کاربر عادی', manager: 'مدیر', purchaser: 'کارپرداز', warehouse_keeper: 'انباردار'};
+  const ROLE = {normal_user: 'کاربر عادی', purchaser: 'کارپرداز'};
   let allUsers = [];
   async function load() {
-    const r = await api('/accounts/users/?status=' + encodeURIComponent(st.value));
+    const r = await apiAll('/accounts/users/?status=' + encodeURIComponent(st.value));
     if (!r.ok) { list.innerHTML = `<div class="msg err">${esc(errText(r.data))}</div>`; return; }
     allUsers = r.data.results || r.data;
     renderUsers();
@@ -48,7 +48,7 @@
         <td style="min-width:260px">
           ${u.approval_status !== 'approved' ? `
             <select data-role="${u.id}" style="margin-bottom:6px">
-              ${[['normal_user', 'کاربر عادی'], ['manager', 'مدیر'], ['purchaser', 'کارپرداز'], ['warehouse_keeper', 'انباردار']]
+              ${[['normal_user', 'کاربر عادی'], ['purchaser', 'کارپرداز']]
                 .map(([v, l]) => `<option value="${v}" ${(u.requested_role || 'normal_user') === v ? 'selected' : ''}>${l}</option>`).join('')}
             </select>
             <div><button data-act="approve" data-id="${u.id}">تأیید</button>

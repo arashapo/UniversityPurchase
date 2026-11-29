@@ -90,6 +90,24 @@ class PurchaseTests(TestCase):
         pk = self._create().data["id"]
         self.assertEqual(self._submit(pk).status_code, 400)
 
+    def test_submit_rejects_inactive_or_unsigned_approver(self):
+        pk = self._create().data["id"]
+        self.approvers[0].is_active = False
+        self.approvers[0].save(update_fields=["is_active"])
+        response = self._submit(pk)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("تأییدکنندگان", response.data["detail"])
+    def test_approver_only_sees_request_at_their_current_step(self):
+        pk = self._ready()
+        first = APIClient()
+        first.force_authenticate(self.approvers[0])
+        self.assertEqual(first.get(f"/api/purchasing/requests/{pk}/").status_code, 200)
+        second = APIClient()
+        second.force_authenticate(self.approvers[1])
+        self.assertEqual(second.get(f"/api/purchasing/requests/{pk}/").status_code, 404)
+        self.assertEqual(self._act(self.approvers[0], pk, "approve").status_code, 200)
+        self.assertEqual(first.get(f"/api/purchasing/requests/{pk}/").status_code, 200)
+        self.assertEqual(second.get(f"/api/purchasing/requests/{pk}/").status_code, 200)
     def test_submit_assigns_number_and_locks_edit(self):
         res = self._create()
         self.assertEqual(res.status_code, 201, res.data)
@@ -140,6 +158,37 @@ class PurchaseTests(TestCase):
         self.assertTrue(PurchaseApproval.objects.filter(request_id=pk, order=0, approver=self.user, status="approved").exists())
         self.assertEqual(PurchaseApproval.objects.filter(request_id=pk, status="approved").count(), 7)
 
+    def test_inactive_expert_is_rejected_and_old_referral_expires_after_resubmit(self):
+        from .models import ExpertReferral
+
+        child = OrgUnit.objects.create(hospital=self.h, parent=self.unit, name="واحد تخصصی", code="EX1")
+        approver = self.approvers[0]
+        add_membership(user=approver, unit=self.unit, is_primary=True)
+        expert = User.objects.create_user(
+            national_code="5000000099", password=PASSWORD, first_name="ک", last_name="ت",
+            hospital=self.h, approval_status="approved",
+        )
+        add_membership(user=expert, unit=child, is_primary=True)
+        expert.is_active = False
+        expert.save(update_fields=["is_active"])
+        pk = self._ready()
+        response = self._act(approver, pk, "refer", {"expert": expert.pk, "note": "بررسی"})
+        self.assertEqual(response.status_code, 400)
+        expert.is_active = True
+        expert.save(update_fields=["is_active"])
+        response = self._act(approver, pk, "refer", {"expert": expert.pk, "note": "بررسی"})
+        self.assertEqual(response.status_code, 200, response.data)
+        referral = ExpertReferral.objects.get(expert=expert)
+        self.assertEqual(self._act(approver, pk, "reject", {"reason": "نیاز به اصلاح"}).status_code, 200)
+        self.client.force_login(self.user)
+        self.assertEqual(self._submit(pk).status_code, 200)
+        self.client.force_login(expert)
+        response = self.client.post(
+            f"/api/purchasing/requests/{pk}/answer-referral/",
+            {"referral": referral.pk, "opinion": "نظر کارشناسی"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
     def test_out_of_turn_approver_is_blocked(self):
         pk = self._ready()
         self.assertEqual(self._act(self.approvers[2], pk, "approve").status_code, 403)
@@ -175,6 +224,10 @@ class PrintTests(TestCase):
             national_code="6000000002", password=PASSWORD, first_name="م", last_name="ل",
             approval_status="approved",
         )
+        self.gm = User.objects.create_user(
+            national_code="6000000004", password=PASSWORD, first_name="مدیر", last_name="کل",
+            is_general_manager=True, approval_status="approved",
+        )
         HospitalRole.objects.create(user=self.lm, hospital=self.h)
         self.buyer = User.objects.create_user(
             national_code="6000000003", password=PASSWORD, first_name="ک", last_name="پ",
@@ -199,24 +252,30 @@ class PrintTests(TestCase):
         self.assertEqual(self.client.post(f"/api/purchasing/requests/{pk}/submit/").status_code, 200)
         return pk
 
-    def test_only_purchaser_edits_own_hospital_template(self):
+    def test_only_general_manager_can_edit_any_hospital_template(self):
         self.client.force_login(self.lm)
-        res = self.client.put(f"/api/purchasing/print-templates/{self.h.pk}/", {"hospital_name": "x"}, format="json")
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(self.client.put(
+            f"/api/purchasing/print-templates/{self.h.pk}/", {"hospital_name": "x"}, format="json"
+        ).status_code, 403)
         self.client.force_login(self.buyer)
-        res = self.client.put(f"/api/purchasing/print-templates/{self.h.pk}/",
-                              {"hospital_name": "بیمارستان نمونه", "store_title": "انبار"}, format="json")
-        self.assertEqual(res.status_code, 200)
-        res = self.client.put(f"/api/purchasing/print-templates/{self.h2.pk}/",
-                              {"hospital_name": "x"}, format="json")
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(self.client.put(
+            f"/api/purchasing/print-templates/{self.h.pk}/", {"hospital_name": "x"}, format="json"
+        ).status_code, 403)
+        self.client.force_login(self.gm)
+        self.assertEqual(self.client.put(
+            f"/api/purchasing/print-templates/{self.h.pk}/",
+            {"hospital_name": "بیمارستان نمونه", "store_title": "انبار"}, format="json"
+        ).status_code, 200)
+        self.assertEqual(self.client.put(
+            f"/api/purchasing/print-templates/{self.h2.pk}/", {"hospital_name": "بیمارستان دوم"}, format="json"
+        ).status_code, 200)
 
-    def test_print_uses_template_at_submit_time(self):
-        self.client.force_login(self.buyer)
+    def test_print_uses_template_at_request_creation_time(self):
+        self.client.force_login(self.gm)
         self.client.put(f"/api/purchasing/print-templates/{self.h.pk}/",
                         {"hospital_name": "بیمارستان اول"}, format="json")
         pk = self._submitted()
-        self.client.force_login(self.buyer)
+        self.client.force_login(self.gm)
         self.client.put(f"/api/purchasing/print-templates/{self.h.pk}/",
                         {"hospital_name": "بیمارستان دوم", "accounting_title": "حسابداری جدید"}, format="json")
         self.client.force_login(self.lm)
@@ -230,11 +289,12 @@ class PrintTests(TestCase):
 
     def test_logo_upload_appears_on_print(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
-        self.client.force_login(self.buyer)
+        self.client.force_login(self.gm)
         logo = SimpleUploadedFile("logo.png", PNG, content_type="image/png")
         res = self.client.post(f"/api/purchasing/print-templates/{self.h.pk}/logo/", {"logo": logo}, format="multipart")
         self.assertEqual(res.status_code, 200, res.data)
         pk = self._submitted()
+        self.client.force_login(self.lm)
         html = self.client.get(f"/api/purchasing/requests/{pk}/print/").content.decode()
         self.assertIn("data:image/png;base64,", html)
 
@@ -374,6 +434,26 @@ class ReportTests(TestCase):
         self.assertIn("spreadsheetml", res["Content-Type"])
         self.assertTrue(res.content.startswith(b"PK"))
 
+    def test_excel_export_escapes_formula_like_user_text(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+
+        req = PurchaseRequest.objects.get(requester=self.req1)
+        req.subject = chr(61) + "1+1"
+        req.save(update_fields=["subject"])
+        self.client.force_login(self.gm)
+        response = self.client.get("/api/purchasing/reports/export/")
+        workbook = load_workbook(BytesIO(response.content), data_only=False)
+        cell = workbook.active["F2"]
+        self.assertEqual(cell.value, chr(39) + chr(61) + "1+1")
+        self.assertNotEqual(cell.data_type, "f")
+
+    def test_reversed_date_range_is_rejected(self):
+        self.client.force_login(self.gm)
+        response = self.client.get(
+            "/api/purchasing/reports/summary/?from=1405/08/25&to=1405/08/24"
+        )
+        self.assertEqual(response.status_code, 400)
     def test_bad_date_is_rejected(self):
         self.client.force_login(self.gm)
         self.assertEqual(self.client.get("/api/purchasing/reports/summary/?from=2026-11-15").status_code, 400)
@@ -405,8 +485,19 @@ class AttachmentTests(TestCase):
             national_code="5000000003", password=PASSWORD, first_name="د", last_name="ر",
             hospital=self.h, approval_status="approved",
         )
+        self.future_approver = None
         for i in range(6):
-            ApprovalChainStep.objects.create(hospital=self.h, order=i + 1, approver=self.approver)
+            if i == 0:
+                chain_approver = self.approver
+            else:
+                chain_approver = User.objects.create_user(
+                    national_code=f"500000001{i}", password=PASSWORD, first_name="ت", last_name=str(i),
+                    hospital=self.h, approval_status="approved",
+                )
+                chain_approver.signature.save("sig.png", ContentFile(PNG), save=True)
+            if i == 1:
+                self.future_approver = chain_approver
+            ApprovalChainStep.objects.create(hospital=self.h, order=i + 1, approver=chain_approver)
         self.client = APIClient()
         self.client.force_authenticate(self.requester)
         self.req = self.client.post("/api/purchasing/requests/", {
@@ -444,13 +535,53 @@ class AttachmentTests(TestCase):
         self.assertEqual(c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
         self.assertEqual(c.get(f"/api/purchasing/attachments/{att_id}/").status_code, 200)
         self.assertEqual(c.delete(f"/api/purchasing/attachments/{att_id}/").status_code, 403)
+        future = APIClient()
+        future.force_authenticate(self.future_approver)
+        self.assertEqual(future.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 403)
+        c.force_authenticate(self.approver)
+        self.assertEqual(c.post(
+            f"/api/purchasing/requests/{self.req['id']}/approve/", {}, format="json"
+        ).status_code, 200)
+        self.assertEqual(c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
+        self.assertEqual(future.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
+        self.client.force_authenticate(self.requester)
         self.assertEqual(self.client.delete(f"/api/purchasing/attachments/{att_id}/").status_code, 204)
 
+    def test_attachment_file_is_removed_when_request_is_deleted(self):
+        from .models import PurchaseAttachment
+
+        res = self._upload(self.client)
+        attachment = PurchaseAttachment.objects.get(pk=res.data["id"])
+        stored_name = attachment.file.name
+        storage = attachment.file.storage
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.delete(f"/api/purchasing/requests/{self.req['id']}/")
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(storage.exists(stored_name))
     def test_rejects_disguised_and_oversized_file(self):
         res = self._upload(self.client, content=b"not a real png", name="fake.png")
         self.assertEqual(res.status_code, 400)
         res = self._upload(self.client, content=b"MZ" + b"0" * 10, name="virus.exe")
         self.assertEqual(res.status_code, 400)
+
+    def test_referred_expert_can_access_attachments(self):
+        from .models import ExpertReferral, PurchaseApproval
+
+        res = self._upload(self.client)
+        att_id = res.data["id"]
+        expert = User.objects.create_user(
+            national_code="5000000004", password=PASSWORD, first_name="ک", last_name="ت",
+            hospital=self.h, approval_status="approved",
+        )
+        approval = PurchaseApproval.objects.get(
+            request_id=self.req["id"], cycle=1, order=1, approver=self.approver,
+        )
+        ExpertReferral.objects.create(approval=approval, expert=expert, referred_by=self.approver)
+        c = APIClient()
+        c.force_authenticate(expert)
+        self.assertEqual(c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200)
+        self.assertEqual(c.get(f"/api/purchasing/attachments/{att_id}/").status_code, 200)
+        self.assertEqual(c.delete(f"/api/purchasing/attachments/{att_id}/").status_code, 403)
 
     def test_max_ten_attachments(self):
         for i in range(10):

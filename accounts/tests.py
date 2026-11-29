@@ -48,7 +48,30 @@ class AccountTests(TestCase):
         )
 
     def _login(self, nc, password):
-        return APIClient().post("/api/accounts/login/", {"national_code": nc, "password": password}, format="json")
+        client = APIClient()
+        self.assertEqual(client.get("/api/accounts/captcha/").status_code, 200)
+        answer = client.session["login_captcha_answer"]
+        return client.post("/api/accounts/login/", {
+            "national_code": nc, "password": password, "captcha_answer": answer
+        }, format="json")
+
+    def test_login_captcha_is_required_and_one_time(self):
+        client = APIClient()
+        missing = client.post("/api/accounts/login/", {
+            "national_code": self.gm.national_code, "password": PASSWORD
+        }, format="json")
+        self.assertEqual(missing.status_code, 400)
+        self.assertEqual(client.get("/api/accounts/captcha/").status_code, 200)
+        wrong = client.post("/api/accounts/login/", {
+            "national_code": self.gm.national_code, "password": PASSWORD, "captcha_answer": "00"
+        }, format="json")
+        self.assertEqual(wrong.status_code, 400)
+        self.assertEqual(client.get("/api/accounts/captcha/").status_code, 200)
+        answer = client.session["login_captcha_answer"]
+        ok = client.post("/api/accounts/login/", {
+            "national_code": self.gm.national_code, "password": PASSWORD, "captcha_answer": answer
+        }, format="json")
+        self.assertEqual(ok.status_code, 200)
 
     def test_register_creates_pending_user_with_primary_membership(self):
         p = self._register("2000000001", self.h1, self.u1)
@@ -77,6 +100,14 @@ class AccountTests(TestCase):
         p1.refresh_from_db()
         self.assertEqual(p1.approval_status, "approved")
         self.assertEqual(p1.approved_role, "purchaser")
+        self.assertEqual(
+            self.client.post(f"/api/accounts/users/{p1.pk}/reject/", {"reason": "آزمایش"}, format="json").status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post(f"/api/accounts/users/{p1.pk}/approve/", {"approved_role": "normal_user"}, format="json").status_code,
+            400,
+        )
 
     def test_eight_failures_lock_for_ten_minutes(self):
         u = self._approved("3000000001", self.h1)
@@ -106,7 +137,11 @@ class AccountTests(TestCase):
         temp = res.data["temporary_password"]
 
         user_client = APIClient()
-        self.assertEqual(user_client.post("/api/accounts/login/", {"national_code": "3000000003", "password": temp}, format="json").status_code, 200)
+        self.assertEqual(user_client.get("/api/accounts/captcha/").status_code, 200)
+        captcha_answer = user_client.session["login_captcha_answer"]
+        self.assertEqual(user_client.post("/api/accounts/login/", {
+            "national_code": "3000000003", "password": temp, "captcha_answer": captcha_answer
+        }, format="json").status_code, 200)
         self.assertEqual(user_client.get("/api/org/hospitals/").status_code, 403)
         self.assertEqual(user_client.get("/api/accounts/me/").status_code, 200)
         res = user_client.post("/api/accounts/change-password/", {"old_password": temp, "new_password": "Another-pass-456"}, format="json")
@@ -174,9 +209,15 @@ class AuditLogTests(TestCase):
             approval_status="approved",
         )
         c = Client()
-        c.post("/api/accounts/login/", {"national_code": "6000000001", "password": PASSWORD}, content_type="application/json")
+        c.get("/api/accounts/captcha/")
+        captcha_answer = c.session["login_captcha_answer"]
+        c.post("/api/accounts/login/", {"national_code": "6000000001", "password": PASSWORD,
+                                        "captcha_answer": captcha_answer}, content_type="application/json")
         self.assertTrue(AuditLog.objects.filter(action="login_success", user=gm).exists())
-        c.post("/api/accounts/login/", {"national_code": "6000000002", "password": "wrong"}, content_type="application/json")
+        c.get("/api/accounts/captcha/")
+        captcha_answer = c.session["login_captcha_answer"]
+        c.post("/api/accounts/login/", {"national_code": "6000000002", "password": "wrong",
+                                        "captcha_answer": captcha_answer}, content_type="application/json")
         self.assertTrue(AuditLog.objects.filter(action="login_failed").exists())
 
         api = APIClient()
@@ -201,7 +242,10 @@ class OnlineUsersTests(TestCase):
         self.assertEqual(api.get("/api/accounts/online-users/").status_code, 403)
 
         c = Client()
-        c.post("/api/accounts/login/", {"national_code": "7000000002", "password": PASSWORD}, content_type="application/json")
+        c.get("/api/accounts/captcha/")
+        captcha_answer = c.session["login_captcha_answer"]
+        c.post("/api/accounts/login/", {"national_code": "7000000002", "password": PASSWORD,
+                                        "captcha_answer": captcha_answer}, content_type="application/json")
         other.refresh_from_db()
         self.assertIsNotNone(other.last_seen)
 
@@ -209,3 +253,20 @@ class OnlineUsersTests(TestCase):
         res = api.get("/api/accounts/online-users/")
         self.assertEqual(res.status_code, 200)
         self.assertGreaterEqual(res.data["count"], 1)
+
+
+class UserManagerValidationTests(TestCase):
+    def test_create_user_validates_national_code(self):
+        from django.core.exceptions import ValidationError
+
+        with self.assertRaises(ValidationError):
+            User.objects.create_user(
+                national_code="123", password=PASSWORD, first_name="ن", last_name="ن",
+            )
+
+    def test_create_superuser_cannot_disable_staff_flags(self):
+        with self.assertRaises(ValueError):
+            User.objects.create_superuser(
+                national_code="8800000001", password=PASSWORD, first_name="م", last_name="ک",
+                is_staff=False,
+            )

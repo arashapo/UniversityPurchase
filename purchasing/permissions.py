@@ -1,6 +1,6 @@
 from rest_framework.exceptions import PermissionDenied
 
-from organization.scope import is_general_manager
+from organization.scope import is_general_manager, managed_hospital_ids
 
 
 def ensure_owner_or_gm(user, req):
@@ -9,11 +9,27 @@ def ensure_owner_or_gm(user, req):
 
 
 def can_access_attachments(user, req):
-    """فقط ثبت‌کنندهٔ درخواست، تأییدکنندگان همان درخواست (در هر دوری) و مدیر کل."""
+    """ثبت‌کننده، مدیران محدوده، تأییدکنندگان تا نوبت فعلی، کارشناسان همان دور و کارپرداز مجازند."""
     from .models import PurchaseApproval
 
-    if is_general_manager(user):
+    if is_general_manager(user) or req.requester_id == user.id:
         return True
-    if req.requester_id == user.id:
+    if req.hospital_id in managed_hospital_ids(user):
         return True
-    return PurchaseApproval.objects.filter(request=req, approver=user).exists()
+    if req.status == "approved" and user.approved_role == "purchaser" and user.hospital_id == req.hospital_id:
+        return True
+    current_order = (
+        PurchaseApproval.objects.filter(
+            request=req, cycle=req.cycle, status=PurchaseApproval.Status.PENDING
+        ).order_by("order").values_list("order", flat=True).first()
+    )
+    approver_qs = PurchaseApproval.objects.filter(
+        request=req, cycle=req.cycle, approver=user
+    )
+    if req.status == "approved" and approver_qs.exists():
+        return True
+    if current_order is not None and approver_qs.filter(order__lte=current_order).exists():
+        return True
+    return PurchaseApproval.objects.filter(
+        request=req, cycle=req.cycle, referrals__expert=user
+    ).exists()

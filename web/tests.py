@@ -9,6 +9,17 @@ class UiTests(TestCase):
                      "/ui/admin/users/", "/ui/admin/chain/", "/ui/admin/org/", "/ui/notifications/"]:
             self.assertEqual(client.get(page).status_code, 200, page)
 
+    def test_login_register_and_fixed_layout_controls(self):
+        login = Client().get("/ui/login/").content.decode()
+        register = Client().get("/ui/register/").content.decode()
+        self.assertIn("captchaAnswer", login)
+        self.assertIn("/accounts/captcha/", login)
+        self.assertIn("password-toggle", register)
+        self.assertIn('data-target="pw2"', register)
+        self.assertIn("flex-wrap:nowrap", login)
+        self.assertIn("flex:0 0 272px", login)
+        self.assertIn("@media(max-width:900px)", login)
+
     def test_public_org_list(self):
         res = Client().get("/api/accounts/public-org/")
         self.assertEqual(res.status_code, 200)
@@ -21,10 +32,22 @@ class ExpertListTests(TestCase):
 
 
 class ForgotPasswordTests(TestCase):
-    def test_forgot_password_answers_same_for_unknown_code(self):
-        res = Client().post("/api/accounts/forgot-password/", {"national_code": "1234567890"}, content_type="application/json")
-        self.assertEqual(res.status_code, 200)
-        self.assertIn("detail", res.json())
+    def test_forgot_password_answers_same_for_unknown_code_and_is_throttled(self):
+        client = Client()
+        for _ in range(3):
+            res = client.post(
+                "/api/accounts/forgot-password/",
+                {"national_code": "1234567890"},
+                content_type="application/json",
+            )
+            self.assertEqual(res.status_code, 200)
+            self.assertIn("detail", res.json())
+        res = client.post(
+            "/api/accounts/forgot-password/",
+            {"national_code": "1234567890"},
+            content_type="application/json",
+        )
+        self.assertEqual(res.status_code, 429)
 
 
 class AppearanceTests(TestCase):
@@ -74,3 +97,25 @@ class AppearanceTests(TestCase):
         self.assertTrue(res.data["has_background"])
         self.assertEqual(Client().get("/api/accounts/site-settings/background/").status_code, 200)
         self.assertEqual(api.delete("/api/accounts/site-settings/background/").data["has_background"], False)
+
+
+class PrivateMediaTests(TestCase):
+    def test_uploaded_media_is_not_publicly_served_in_debug(self):
+        from tempfile import TemporaryDirectory
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from accounts.models import User
+
+        with TemporaryDirectory() as media_dir:
+            with override_settings(MEDIA_ROOT=media_dir):
+                user = User.objects.create_user(
+                    national_code="9900000001", password="Test-pass-123",
+                    first_name="آ", last_name="ز", approval_status="approved",
+                )
+                user.signature.save(
+                    "private.png",
+                    SimpleUploadedFile("private.png", b"private", content_type="image/png"),
+                    save=True,
+                )
+                response = Client().get(user.signature.url)
+                self.assertEqual(response.status_code, 404)

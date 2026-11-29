@@ -61,6 +61,7 @@ def create_request(*, requester, unit, subject, description, items):
     req = PurchaseRequest.objects.create(
         hospital=unit.hospital, requester=requester, unit=unit,
         subject=subject, description=description,
+        print_snapshot=template_snapshot(unit.hospital),
     )
     _replace_items(req, items)
     return req
@@ -68,6 +69,7 @@ def create_request(*, requester, unit, subject, description, items):
 
 @transaction.atomic
 def update_request(req, *, subject=None, description=None, unit=None, items=None):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
     if not can_edit(req):
         raise ValidationError({"detail": "این درخواست در این وضعیت قابل ویرایش نیست."})
     if subject is not None:
@@ -77,6 +79,7 @@ def update_request(req, *, subject=None, description=None, unit=None, items=None
     if unit is not None:
         req.unit = unit
         req.hospital = unit.hospital
+        req.print_snapshot = template_snapshot(unit.hospital)
     req.save()
     if items is not None:
         _replace_items(req, items)
@@ -97,9 +100,20 @@ def submit_request(req):
     chain = _chain_for(req.hospital)
     if len(chain) < MIN_CHAIN_STEPS:
         raise ValidationError({"detail": f"گردش تأیید این بیمارستان باید حداقل {MIN_CHAIN_STEPS} مرحله داشته باشد."})
+    unavailable = [
+        step for step in chain
+        if (
+            not step.approver.is_active
+            or step.approver.approval_status != "approved"
+            or not step.approver.has_valid_signature()
+        )
+    ]
+    if unavailable:
+        raise ValidationError({"detail": "همهٔ تأییدکنندگان گردش باید فعال، تأییدشده و دارای فایل امضای معتبر باشند."})
     if req.status == Status.DRAFT:
         req.number = next_request_number(req.hospital)
-        req.print_snapshot = template_snapshot(req.hospital)
+        if not req.print_snapshot:
+            req.print_snapshot = template_snapshot(req.hospital)
     if not req.requester.has_valid_signature():
         raise ValidationError({"detail": "فایل امضای شما در سامانه پیدا نشد. لطفاً برای ادامه کار، امضای خود را مجدداً ثبت کنید."})
     now = timezone.now()
@@ -214,6 +228,8 @@ def _descendant_unit_ids(unit_ids):
 def refer_step(req, user, expert, note=""):
     req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
     appr = _ensure_current_approver(req, user)
+    if not expert.is_active or expert.approval_status != User.ApprovalStatus.APPROVED:
+        raise ValidationError({"expert": "کارشناس باید کاربر فعال و تأییدشده باشد."})
     my_units = list(UnitMembership.objects.filter(user=user, is_active=True).values_list("unit_id", flat=True))
     targets = _descendant_unit_ids(my_units)
     if not UnitMembership.objects.filter(user=expert, unit_id__in=targets, is_active=True).exists():
@@ -225,8 +241,11 @@ def refer_step(req, user, expert, note=""):
 
 @transaction.atomic
 def answer_referral(referral, user, opinion):
+    referral = ExpertReferral.objects.select_for_update().select_related("approval__request").get(pk=referral.pk)
     if referral.expert_id != user.id:
         raise PermissionDenied("این ارجاع برای شما نیست.")
+    if referral.approval.cycle != referral.approval.request.cycle:
+        raise ValidationError({"detail": "این ارجاع متعلق به دور قبلی گردش است و دیگر فعال نیست."})
     if referral.status == ExpertReferral.Status.ANSWERED:
         raise ValidationError({"detail": "به این ارجاع قبلاً پاسخ داده شده است."})
     if not opinion or not opinion.strip():
@@ -242,6 +261,7 @@ def answer_referral(referral, user, opinion):
 
 @transaction.atomic
 def mark_first_view(req, user):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
     if req.status == Status.SUBMITTED and req.first_viewed_at is None:
         first = req.approvals.filter(cycle=req.cycle, order=1).first()
         if first and first.approver_id == user.id:
@@ -251,6 +271,7 @@ def mark_first_view(req, user):
 
 @transaction.atomic
 def delete_request(req):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
     if not can_delete(req):
         raise ValidationError({"detail": "این درخواست دیگر قابل حذف نیست."})
     req.delete()
@@ -258,11 +279,12 @@ def delete_request(req):
 
 @transaction.atomic
 def replace_chain(hospital, steps):
+    hospital = Hospital.objects.select_for_update().get(pk=hospital.pk)
     approvers = [s["approver"] for s in steps]
     if len({a.pk for a in approvers}) != len(approvers):
         raise ValidationError({"steps": "یک نفر نمی‌تواند در دو مرحله باشد."})
     for a in approvers:
-        if a.hospital_id != hospital.pk or a.approval_status != "approved":
+        if a.hospital_id != hospital.pk or not a.is_active or a.approval_status != "approved":
             raise ValidationError({"steps": f"{a.first_name} {a.last_name} باید کاربر تأییدشدهٔ همین بیمارستان باشد."})
     ApprovalChainStep.objects.filter(hospital=hospital).delete()
     for i, s in enumerate(steps, start=1):

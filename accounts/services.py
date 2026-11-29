@@ -5,6 +5,7 @@ from math import ceil
 
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from organization.scope import is_general_manager
 from notifications.services import notify
@@ -46,10 +47,11 @@ def _register_failure(user):
     user.save(update_fields=["failed_login_count", "locked_until"])
 
 
+@transaction.atomic
 def authenticate_for_login(national_code, password):
-    """Returns (user, error_message, http_status)."""
+    """Returns (user, error_message, http_status); lock the account row during failure counting."""
     invalid = "کد ملی یا رمز عبور اشتباه است."
-    user = User.objects.filter(national_code=national_code).first()
+    user = User.objects.select_for_update().filter(national_code=national_code).first()
     if user is None:
         return None, invalid, 400
     if user.manually_locked:
@@ -75,18 +77,21 @@ def authenticate_for_login(national_code, password):
 
 @transaction.atomic
 def approve_user(user, approved_role):
+    if user.approval_status == User.ApprovalStatus.APPROVED:
+        raise ValidationError({"detail": "این کاربر قبلاً تأیید شده است."})
     user.approved_role = approved_role
     user.approval_status = User.ApprovalStatus.APPROVED
     user.reject_reason = ""
     user.is_active = True
-    user.save(update_fields=["approved_role", "approval_status", "reject_reason", "is_active", "updated_at"]
-              if hasattr(user, "updated_at") else None)
+    user.save()
     notify(user, "حساب شما تأیید شد و اکنون می‌توانید وارد شوید.", "/ui/login/")
     return user
 
 
 @transaction.atomic
 def reject_user(user, reason):
+    if user.approval_status == User.ApprovalStatus.APPROVED:
+        raise ValidationError({"detail": "کاربر تأییدشده را نمی‌توان رد کرد؛ برای مسدودسازی از غیرفعال‌سازی استفاده کنید."})
     user.approval_status = User.ApprovalStatus.REJECTED
     user.reject_reason = reason
     user.save(update_fields=["approval_status", "reject_reason"])

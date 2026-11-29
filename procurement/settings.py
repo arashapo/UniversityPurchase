@@ -4,9 +4,10 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECRET_KEY: هیچ مقدار پیش‌فرض ضعیف (dev-only-change-me) وجود ندارد.
-# کلید فقط از متغیر محیطی DJANGO_SECRET_KEY خوانده می‌شود و کد یا گزارش نمایش داده نمی‌شود.
+# SECRET_KEY از متغیر محیطی خوانده می‌شود و در همه حالت‌ها الزامی است.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    raise RuntimeError("متغیر DJANGO_SECRET_KEY باید تنظیم شود.")
 
 # DEBUG: پیش‌فرض False؛ فعال‌شدن فقط با تنظیم صریح DJANGO_DEBUG=1 امکان‌پذیر است.
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
@@ -16,11 +17,10 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
 def _local_ips():
     ips = {"localhost", "127.0.0.1", "0.0.0.0"}
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ips.add(s.getsockname()[0])
-        s.close()
-    except Exception:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            ips.add(s.getsockname()[0])
+    except OSError:
         pass
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None):
@@ -35,8 +35,8 @@ _env_hosts = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").spli
 if _env_hosts:
     ALLOWED_HOSTS = _env_hosts
 elif DEBUG:
-    # فقط در حالت توسعه، مجاز به localhost است.
-    ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+    # در حالت توسعه، IPهای محلی برای آزمایش از دستگاه‌های شبکه مجازند.
+    ALLOWED_HOSTS = sorted(_local_ips())
 else:
     # در حالت عملیاتی ["*"] ممنوع است. DJANGO_ALLOWED_HOSTS الزامی است.
     raise RuntimeError("در حالت عملیاتی باید DJANGO_ALLOWED_HOSTS تنظیم شود.")
@@ -63,6 +63,8 @@ if os.environ.get("DJANGO_HTTPS", "0") == "1":
     SECURE_SSL_REDIRECT = True
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    # پراکسی مورداعتماد باید X-Forwarded-Proto را تنظیم و مقدار ارسالی کاربر را حذف کند.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # --- قطع خودکار نشست بعد از بی‌کاری ---
 SESSION_COOKIE_AGE = int(os.environ.get("SESSION_IDLE_MINUTES", "30")) * 60
@@ -87,7 +89,6 @@ INSTALLED_APPS = [
     "organization",
     "purchasing",
     "web",
-    "backups",
     "notifications",
 ]
 
@@ -122,6 +123,8 @@ DATABASES = {
         "PASSWORD": os.environ.get("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", "localhost"),
         "PORT": os.environ.get("DB_PORT", "5432"),
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
+        "CONN_HEALTH_CHECKS": True,
     }
 }
 
@@ -136,7 +139,8 @@ TIME_ZONE = "UTC"  # ذخیره به UTC؛ نمایش شمسی در مراحل �
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
@@ -144,10 +148,9 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["accounts.permissions.IsApprovedActiveUser"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
+    "DEFAULT_THROTTLE_RATES": {"password_recovery": "100/hour", "login_captcha": "1000/hour"},
 }
 
 MEDIA_ROOT = BASE_DIR / "media"
 MEDIA_URL = "/media/"
 
-BACKUP_DIR = Path(os.environ.get("BACKUP_DIR", BASE_DIR / "backups"))
-BACKUP_RETENTION_DAYS = 30

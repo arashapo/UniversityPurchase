@@ -8,8 +8,7 @@ from .models import AuditLog
 def log_action(user, action, detail="", request=None):
     ip = ""
     if request is not None:
-        ip = request.META.get("HTTP_X_FORWARDED_FOR", "") or request.META.get("REMOTE_ADDR", "") or ""
-        ip = ip.split(",")[0].strip()[:64]
+        ip = (request.META.get("REMOTE_ADDR", "") or "").strip()[:64]
     try:
         AuditLog.objects.create(
             user=user if (user and getattr(user, "pk", None)) else None,

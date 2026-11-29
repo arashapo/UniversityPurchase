@@ -1,3 +1,6 @@
+import secrets
+import time
+
 from django.contrib.auth import login as auth_login
 from django.contrib.auth import logout as auth_logout
 from django.contrib.auth import update_session_auth_hash
@@ -8,6 +11,7 @@ from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from notifications.services import notify
@@ -45,17 +49,37 @@ class RegisterView(APIView):
         )
 
 
+class CaptchaView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login_captcha"
+
+    def get(self, request):
+        left = secrets.randbelow(9) + 1
+        right = secrets.randbelow(9) + 1
+        request.session["login_captcha_answer"] = str(left + right)
+        request.session["login_captcha_expires"] = int(time.time()) + 300
+        request.session.modified = True
+        return Response({"question": f"{left} + {right} = ؟"})
+
+
 class LoginView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        expected = request.session.pop("login_captcha_answer", None)
+        expires = request.session.pop("login_captcha_expires", 0)
+        request.session.modified = True
         ser = LoginSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        supplied = ser.validated_data["captcha_answer"].strip()
+        if not expected or int(time.time()) > int(expires) or not secrets.compare_digest(supplied, expected):
+            return Response({"captcha_answer": ["کد امنیتی اشتباه است یا منقضی شده؛ دوباره تلاش کنید."]}, status=400)
         user, error, status_code = services.authenticate_for_login(
             ser.validated_data["national_code"], ser.validated_data["password"]
         )
         if error:
-            log_action(None, "login_failed", f"کد ملی: {ser.validated_data['national_code']}", request)
+            log_action(None, "login_failed", "تلاش برای ورود ناموفق", request)
             return Response({"detail": error}, status=status_code)
         auth_login(request, user)
         log_action(user, "login_success", "", request)
@@ -182,7 +206,12 @@ class UserManagementViewSet(
 
     @action(detail=True, methods=["post"], url_path="reset-password")
     def reset_password(self, request, pk=None):
-        temp = services.reset_password(self.get_object())
+        target = self.get_object()
+        temp = services.reset_password(target)
+        log_action(
+            request.user, "password_reset",
+            f"بازنشانی رمز کاربر با شناسه {target.pk}", request,
+        )
         return Response({
             "detail": "رمز موقت ساخته شد. کاربر باید در اولین ورود آن را تغییر دهد.",
             "temporary_password": temp,
@@ -215,6 +244,7 @@ class SignatureView(APIView):
             # مسیر در دیتابیس ثبت شده ولی فایل روی دیسک نیست؛ ۵۰۰ ایجاد نمی‌شود.
             raise Http404
         resp["Cache-Control"] = "no-store"
+        resp["X-Content-Type-Options"] = "nosniff"
         return resp
 
     def post(self, request):
@@ -231,6 +261,8 @@ class SignatureView(APIView):
         else:
             return Response({"detail": "فقط فایل PNG یا JPG مجاز است."}, status=400)
         user = request.user
+        old_signature_name = user.signature.name
+        signature_storage = user.signature.storage
         stamp = _tz.now().strftime("%Y%m%d%H%M%S")
         try:
             user.signature.save(f"{user.pk}-{stamp}{ext}", ContentFile(data), save=True)
@@ -239,6 +271,8 @@ class SignatureView(APIView):
         # قبل از تأیید موفقیت، وجود واقعی فایل بررسی شود.
         if not user.has_valid_signature():
             return Response({"detail": "ذخیره‌سازی امضا با مشکل مواجه شد. لطفاً دوباره تلاش کنید."}, status=400)
+        if old_signature_name and old_signature_name != user.signature.name:
+            _safe_storage_delete(signature_storage, old_signature_name)
         return Response({"detail": "امضای شما ثبت شد.", "has_signature": True})
 
 
@@ -261,6 +295,8 @@ class ForgotPasswordView(APIView):
     """کاربر درخواست رمز موقت می‌دهد؛ مدیران محلی بیمارستانش مطلع می‌شوند. پاسخ همیشه یکسان است."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_recovery"
 
     def post(self, request):
         nc = str(request.data.get("national_code", "")).strip()
@@ -276,12 +312,12 @@ class ForgotPasswordView(APIView):
 _MAX_BACKGROUND_BYTES = 3 * 1024 * 1024
 
 
-def _safe_file_delete(field):
-    """حذف فایل قدیمی را تلاش می‌کند؛ اگر ویندوز هنوز روی آن قفل داشته باشد (مثلاً یک دانلود هم‌زمان
-    در حال خواندنش بود)، فقط از این رکورد جدا می‌شود و خطا بالا نمی‌رود. فایل یتیم روی دیسک می‌ماند
-    و بعداً با پاک‌سازی دستی حذف می‌شود؛ برنامه متوقف نمی‌شود."""
+def _safe_storage_delete(storage, name):
+    """فایل قدیمی را پس از ذخیره موفق نسخه جدید پاک می‌کند؛ خطای storage نباید پاسخ را خراب کند."""
+    if not name:
+        return
     try:
-        field.delete(save=False)
+        storage.delete(name)
     except OSError:
         pass
 
@@ -354,18 +390,22 @@ class SiteBackgroundView(APIView):
         else:
             return Response({"detail": "فقط فایل PNG یا JPG مجاز است."}, status=400)
         s = SiteSettings.load()
-        if s.login_background:
-            _safe_file_delete(s.login_background)
+        old_background_name = s.login_background.name
+        background_storage = s.login_background.storage
         s.login_background.save(f"login-{_tz.now().strftime('%Y%m%d%H%M%S')}{ext}", ContentFile(data), save=True)
+        if old_background_name and old_background_name != s.login_background.name:
+            _safe_storage_delete(background_storage, old_background_name)
         log_action(request.user, "background_change", "آپلود تصویر جدید", request)
         return Response(_site_payload(s))
 
     def delete(self, request):
         s = SiteSettings.load()
-        if s.login_background:
-            _safe_file_delete(s.login_background)
+        old_background_name = s.login_background.name
+        background_storage = s.login_background.storage
+        if old_background_name:
             s.login_background = ""
-            s.save()
+            s.save(update_fields=["login_background", "updated_at"])
+            _safe_storage_delete(background_storage, old_background_name)
         log_action(request.user, "background_change", "حذف تصویر", request)
         return Response(_site_payload(s))
 

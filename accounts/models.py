@@ -8,7 +8,8 @@ from django.utils import timezone
 
 
 def validate_national_code(value):
-    if not re.fullmatch(r"\d{10}", value or ""):
+    value = str(value or "")
+    if not re.fullmatch(r"\d{10}", value):
         raise ValidationError("کد ملی باید ۱۰ رقم باشد.")
 
 
@@ -18,6 +19,7 @@ class UserManager(BaseUserManager):
     def create_user(self, national_code, password=None, **extra_fields):
         if not national_code:
             raise ValueError("کد ملی الزامی است.")
+        validate_national_code(national_code)
         user = self.model(national_code=national_code, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
@@ -26,7 +28,13 @@ class UserManager(BaseUserManager):
     def create_superuser(self, national_code, password=None, **extra_fields):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
+        if extra_fields["is_staff"] is not True:
+            raise ValueError("مدیر کل باید is_staff=True داشته باشد.")
+        if extra_fields["is_superuser"] is not True:
+            raise ValueError("مدیر کل باید is_superuser=True داشته باشد.")
         extra_fields.setdefault("is_general_manager", True)
+        if extra_fields["is_general_manager"] is not True:
+            raise ValueError("مدیر کل باید is_general_manager=True داشته باشد.")
         extra_fields.setdefault("approval_status", "approved")
         return self.create_user(national_code, password, **extra_fields)
 
@@ -35,8 +43,6 @@ class User(AbstractBaseUser, PermissionsMixin):
     class RequestedRole(models.TextChoices):
         PURCHASER = "purchaser", "کارپرداز"
         NORMAL_USER = "normal_user", "کاربر عادی"
-        MANAGER = "manager", "مدیر"
-        WAREHOUSE_KEEPER = "warehouse_keeper", "انباردار"
 
     class ApprovalStatus(models.TextChoices):
         PENDING = "pending", "در انتظار تأیید"

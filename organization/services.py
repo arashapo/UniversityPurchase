@@ -7,6 +7,8 @@ from .scope import MAX_LOCAL_MANAGERS_PER_HOSPITAL
 
 @transaction.atomic
 def add_membership(*, user, unit, is_primary=False):
+    # عملیات عضویت‌های یک کاربر را سریالی می‌کند تا دو واحد اصلی همزمان ساخته نشود.
+    user = type(user).objects.select_for_update().get(pk=user.pk)
     existing = UnitMembership.objects.filter(user=user, unit=unit).first()
     if existing and existing.is_active:
         raise ValidationError({"unit": "این کاربر قبلاً عضو این واحد است."})
@@ -25,6 +27,8 @@ def add_membership(*, user, unit, is_primary=False):
 
 @transaction.atomic
 def set_primary_membership(membership):
+    type(membership.user).objects.select_for_update().get(pk=membership.user_id)
+    membership = UnitMembership.objects.select_for_update().get(pk=membership.pk)
     if not membership.is_active:
         raise ValidationError({"detail": "عضویت غیرفعال را نمی‌توان اصلی کرد."})
     UnitMembership.objects.filter(
@@ -37,6 +41,8 @@ def set_primary_membership(membership):
 
 @transaction.atomic
 def deactivate_membership(membership):
+    type(membership.user).objects.select_for_update().get(pk=membership.user_id)
+    membership = UnitMembership.objects.select_for_update().get(pk=membership.pk)
     if membership.is_primary and membership.is_active:
         raise ValidationError(
             {"detail": "این واحد اصلی کاربر است. ابتدا واحد اصلی دیگری تعیین کنید."}
@@ -48,6 +54,8 @@ def deactivate_membership(membership):
 
 @transaction.atomic
 def assign_local_manager(*, user, hospital):
+    if not user.is_active or user.approval_status != "approved":
+        raise ValidationError({"user": "مدیر محلی باید کاربر فعال و تأییدشده باشد."})
     # قفل روی ردیف بیمارستان تا دو درخواست همزمان از سقف ۲ عبور نکنند
     Hospital.objects.select_for_update().get(pk=hospital.pk)
     role = HospitalRole.Role.LOCAL_MANAGER

@@ -20,9 +20,9 @@
   const me = await requireLogin();
   if (!me) return;
   let users = [];
-  const hs = await api('/org/hospitals/');
+  const hs = await apiAll('/org/hospitals/');
   h.innerHTML = ((hs.data && (hs.data.results || hs.data)) || []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
-  const ur = await api('/accounts/users/?status=approved');
+  const ur = await apiAll('/accounts/users/?status=approved');
   users = (ur.data && (ur.data.results || ur.data)) || [];
 
   function addRow(step = {}) {

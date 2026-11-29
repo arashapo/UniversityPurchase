@@ -1,154 +1,131 @@
-# procurement - مرحلهٔ ۱ (ساختار سازمانی و Membership API)
+# سامانه درخواست خرید
 
-## راه‌اندازی در PowerShell (ویندوز ۱۱)
-```
-cd "D:\main po\drkhast kharid 01\v2"
+سامانه تحت وب مدیریت درخواست خرید، ساختار بیمارستان و واحدهای سازمانی، گردش تأیید، امضا، ارجاع کارشناسی، کارپردازی، اعلان‌ها و گزارش‌گیری.
+
+## پیش‌نیازها
+
+- Python سازگار با Django 6
+- PostgreSQL
+- دسترسی شبکه‌ای به PostgreSQL از رایانه‌ای که برنامه اجرا می‌شود
+
+## راه‌اندازی توسعه در Windows PowerShell
+
+از ریشه پروژه اجرا کنید:
+
+```powershell
 py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 
-$env:DB_NAME="procurement"
-$env:DB_USER="postgres"
-$env:DB_PASSWORD="رمز-پستگرس-شما"
-$env:DB_HOST="localhost"
-$env:DB_PORT="5432"
-$env:DJANGO_SECRET_KEY="یک-رشتهٔ-طولانی-تصادفی"
-$env:DJANGO_DEBUG="1"
+$env:DB_NAME = "procurement"
+$env:DB_USER = "postgres"
+$env:DB_PASSWORD = "رمز PostgreSQL"
+$env:DB_HOST = "127.0.0.1"
+$env:DB_PORT = "5432"
+$env:DJANGO_SECRET_KEY = "یک کلید تصادفی طولانی و محرمانه"
+$env:DJANGO_DEBUG = "1"
 
-python manage.py makemigrations accounts organization
 python manage.py migrate
-python manage.py test organization
-```
-دیتابیس `procurement` را قبل از migrate در PostgreSQL بسازید (`CREATE DATABASE procurement;`).
-
-## ساخت مدیر کل اولیه
-```
-python manage.py createsuperuser
-```
-کد ملی را به‌عنوان نام کاربری وارد کنید. کاربری که با این دستور ساخته می‌شود، مدیر کل است.
-
-## نکته
-ورود با کد ملی و رمز (Login) در مرحلهٔ ۲ اضافه می‌شود. تا آن موقع تست‌ها با force_authenticate کار می‌کنند.
-
-## مرحلهٔ ۲ (ثبت‌نام، ورود، امنیت حساب)
-پس از اکسترکت کردن این فایل‌ها در پوشهٔ پروژه، این دستورها را بزنید:
-```
-python manage.py makemigrations accounts
-python manage.py migrate
-python manage.py test organization accounts
-```
-
-## مرحلهٔ ۴ (درخواست خرید)
-```
-python manage.py makemigrations purchasing
-python manage.py migrate
-python manage.py test organization accounts purchasing
-```
-
-## مرحلهٔ ۵ (گردش تأیید، امضا، ارجاع، بازگشت)
-```
-python manage.py makemigrations accounts purchasing
-python manage.py migrate
-python manage.py test organization accounts purchasing
-```
-
-## مرحلهٔ ۶ (قالب چاپ و نسخه‌های چاپی)
-```
-python manage.py makemigrations purchasing
-python manage.py migrate
-python manage.py test organization accounts purchasing
-```
-
-## مرحلهٔ ۷ (کارپردازی)
-```
-python manage.py makemigrations purchasing
-python manage.py migrate
-python manage.py test organization accounts purchasing
-```
-
-## مرحلهٔ ۸ (گزارش‌ها و خروجی Excel)
-```
-pip install -r requirements.txt
-python manage.py test organization accounts purchasing
-```
-
-## مرحلهٔ ۹ (رابط کاربری)
-آدرس اصلی: `http://localhost:8000/ui/`
-```
+python manage.py check
+python manage.py test
 python manage.py runserver
 ```
 
-## پشتیبان‌گیری و بازیابی
-پشتیبان روزانه (هر روز ساعت ۲ بامداد) را با Task Scheduler ویندوز تنظیم کنید. ابتدا فایل `backup.bat` را در پوشهٔ پروژه بسازید با این محتوا:
-```
-"D:\main po\drkhast kharid 01\v11\.venv\Scripts\python.exe" "D:\main po\drkhast kharid 01\v11\manage.py" backup_db
-```
-سپس این دستور را در PowerShell بزنید:
-```
-schtasks /Create /SC DAILY /ST 02:00 /TN ProcurementBackup /TR "D:\main po\drkhast kharid 01\v11\backup.bat"
-```
-کلید رمزگشایی را حتماً جای امن نگه دارید (فایل `backups\backup.key` یا متغیر BACKUP_KEY). بدون کلید، پشتیبان‌ها قابل بازیابی نیستند.
+ابتدا دیتابیس `procurement` را در PostgreSQL ایجاد کنید. برای اجرای توسعه، سایت در `http://127.0.0.1:8000/ui/` در دسترس است.
 
-بازیابی از یک نسخه (اطلاعات فعلی جایگزین می‌شود و قبلش نسخهٔ احتیاطی گرفته می‌شود):
-```
-python manage.py restore_db "backups\backup-20261114-020000.enc" --yes
-```
-پشتیبان دستی:
-```
-python manage.py backup_db
+## ساخت مدیر کل اولیه
+
+```powershell
+python manage.py createsuperuser
 ```
 
-## پنل مدیر محلی
-- `/ui/admin/users/`: تأیید یا رد ثبت‌نام، قفل و بازیابی رمز، غیرفعال‌سازی
-- `/ui/admin/chain/`: تعریف گردش تأیید (حداقل ۶ مرحله)
-- `/ui/admin/org/`: واحدها، عضویت کاربران و (فقط مدیر کل) بیمارستان و مدیران محلی
+مدیر ساخته‌شده با این دستور، مدیر کل سامانه است. کد ملی شناسه ورود اوست.
 
-## اعلان‌ها
+## اجرای تست‌ها
+
+```powershell
+python manage.py test
 ```
-python manage.py makemigrations notifications
+
+تنظیمات تست از SQLite حافظه‌ای استفاده می‌کند؛ اجرای تست‌ها به دیتابیس عملیاتی PostgreSQL وابسته نیست.
+
+## متغیرهای محیطی
+
+| متغیر | کاربرد |
+|---|---|
+| `DJANGO_SECRET_KEY` | کلید محرمانه Django؛ در همه حالت‌ها الزامی است |
+| `DJANGO_DEBUG` | فقط مقدار `1` حالت توسعه را فعال می‌کند؛ پیش‌فرض خاموش |
+| `DJANGO_ALLOWED_HOSTS` | فهرست میزبان‌های مجاز با جداکننده کاما؛ در حالت عملیاتی الزامی |
+| `DJANGO_CSRF_ORIGINS` | مبدأهای مجاز CSRF با جداکننده کاما، همراه scheme و در صورت نیاز port |
+| `DJANGO_HTTPS` | با مقدار `1` کوکی امن، انتقال اجباری HTTPS و HSTS فعال می‌شود |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | تنظیم اتصال PostgreSQL |
+| `SESSION_IDLE_MINUTES` | مدت بی‌کاری نشست بر حسب دقیقه؛ پیش‌فرض ۳۰ |
+| `APP_HOST`, `APP_PORT` | نشانی و پورت اجرای Waitress؛ پیش‌فرض `0.0.0.0:8000` |
+| `APP_THREADS` | تعداد threadهای Waitress؛ پیش‌فرض ۱۶، متناسب با سخت‌افزار و آزمون بار تنظیم شود |
+| `DB_CONN_MAX_AGE` | عمر اتصال پایدار PostgreSQL بر حسب ثانیه؛ پیش‌فرض ۶۰ |
+| `BACKUP_DIR` | مسیر نسخه‌های پشتیبان؛ پیش‌فرض `backups_data` کنار پروژه |
+| `BACKUP_OFFSITE_DIR` | مسیر اختیاری دیسک دوم برای کپی رمزگذاری‌شده هر نسخه پشتیبان |
+| `BACKUP_ENCRYPTION_KEY` | کلید Base64 با ۳۲ بایت برای AES-256-GCM؛ اسکریپت زمان‌بندی آن را تولید می‌کند |
+| `PG_BIN` | مسیر پوشه `bin` نصب PostgreSQL، در صورت نبودن ابزارها در PATH |
+
+## اجرای عملیاتی
+
+در سرور، `DJANGO_DEBUG=0` باشد و متغیرهای زیر را متناسب با شبکه تنظیم کنید:
+
+```powershell
+$env:DJANGO_SECRET_KEY = "کلید محرمانه و تصادفی"
+$env:DJANGO_DEBUG = "0"
+$env:DJANGO_ALLOWED_HOSTS = "localhost,127.0.0.1,IP-سرور"
+$env:DJANGO_CSRF_ORIGINS = "http://IP-سرور:8000"
+$env:DB_NAME = "procurement"
+$env:DB_USER = "postgres"
+$env:DB_PASSWORD = "رمز PostgreSQL"
+
 python manage.py migrate
-python manage.py test organization accounts purchasing web backups notifications
-```
-
-## استقرار روی سرور (ویندوز ۱۱)
-۱. متغیرهای دائمی را یک بار تنظیم کنید (PowerShell را بعد از آن ببندید و دوباره باز کنید):
-```
-setx DJANGO_SECRET_KEY "یک-رشتهٔ-بلند-و-تصادفی"
-setx DB_PASSWORD "رمز-پستگرس"
-setx DJANGO_ALLOWED_HOSTS "127.0.0.1,localhost,IP-سرور"
-setx DJANGO_CSRF_ORIGINS "http://IP-سرور:8000"
-setx DB_NAME "procurement"
-setx DB_USER "postgres"
-setx BACKUP_KEY "کلید-پشتیبان-را-در-جای-امن-کپی-کنید"
-```
-۲. بررسی امنیت برنامه:
-```
 python manage.py check --deploy
+python serve.py
 ```
-۳. اجرای عملیاتی:
-```
-start_server.bat
-```
-۴. برای اجرای خودکار بعد از روشن شدن سرور (PowerShell با دسترسی Administrator):
-```
-schtasks /Create /SC ONSTART /TN ProcurementServer /TR "D:\main po\drkhast kharid 01\v11\start_server.bat" /RL HIGHEST
-```
-۵. در فایروال ویندوز پورت ۸۰۰۰ را فقط برای شبکهٔ داخلی دانشگاه باز کنید. اینترنت نباید به آن دسترسی داشته باشد.
 
-## تغییرات صفحه (تم و پس‌زمینهٔ ورود) و حذف کاربر
-مدل جدید `SiteSettings` اضافه شده؛ قبل از اجرا این دو دستور را بزنید:
-```
-python manage.py makemigrations accounts
-python manage.py migrate
-```
-صفحهٔ `/ui/admin/appearance/` فقط برای مدیر کل است.
+برای استفاده از HTTPS، برنامه باید پشت یک پراکسی معکوس مورداعتماد قرار بگیرد و `DJANGO_HTTPS=1` تنظیم شود؛ پراکسی باید هدر `X-Forwarded-Proto: https` را خودش تنظیم کند و مقدار ارسالی کاربر را نپذیرد. پورت برنامه را در فایروال فقط برای شبکه‌های موردنیاز باز کنید؛ آن را بدون محافظت در اینترنت منتشر نکنید.
 
-## ضمائم درخواست، گزارش فعالیت‌ها و سخت‌سازی امنیتی
-مدل‌های جدید اضافه شده‌اند (AuditLog در accounts، PurchaseAttachment در purchasing)؛
-قبل از اجرا:
-```
-python manage.py makemigrations accounts purchasing
-python manage.py migrate
-```
-- `/ui/admin/audit/`: گزارش فعالیت‌ها، فقط برای مدیر کل.
-- نشست کاربران بعد از مدت بی‌کاری (پیش‌فرض ۳۰ دقیقه، قابل تغییر با `SESSION_IDLE_MINUTES`) خودکار قطع می‌شود.
+## مسیرهای اصلی
+
+- رابط کاربری: `/ui/`
+- API حساب‌ها: `/api/accounts/`
+- API ساختار سازمانی: `/api/org/`
+- API درخواست‌های خرید: `/api/purchasing/`
+- API اعلان‌ها: `/api/notifications/`
+
+## نکات عملیاتی مهم
+
+- فونت وزیرمتن نسخه 33.003 به‌صورت محلی در `web/static/web/fonts/` قرار دارد و در شبکه داخلی به اینترنت وابسته نیست.
+- فایل‌های رسانه‌ای در مسیر `media/` نگهداری می‌شوند؛ این مسیر باید در استقرار پایدار و قابل دسترس باشد. فایل‌های آپلودی از مسیر عمومی `/media/` منتشر نمی‌شوند و باید از endpointهای دارای کنترل دسترسی دریافت شوند.
+- فرمان پشتیبان‌گیری خودکار، فایل‌های امضا، ضمائم و لوگوها را همراه پایگاه داده ذخیره می‌کند.
+- فرمان‌های `backup_db` و `restore_backup` برای پشتیبان‌گیری رمزگذاری‌شده و بازیابی در دسترس‌اند؛ جزئیات زمان‌بندی و اجرا در بخش پشتیبان‌گیری و بازیابی آمده است.
+- پیش‌فرض ۱۶ thread به معنی تضمین تحمل ۳۰۰ درخواست هم‌زمان نیست؛ ظرفیت واقعی باید با آزمون بار روی سخت‌افزار و PostgreSQL مقصد سنجیده شود.
+- پیش از اعمال migration روی سرور عملیاتی، از پایگاه داده و پوشه رسانه‌ها نسخه پشتیبان معتبر تهیه و امکان بازیابی آن را بررسی کنید.
+- فایل `.env`، رمز پایگاه داده، کلید Django و فایل‌های رسانه‌ای محرمانه را در Git قرار ندهید.
+
+## پشتیبان‌گیری و بازیابی
+
+- نسخهٔ پشتیبان روزانه شامل dump پایگاه PostgreSQL و تمام فایل‌های `MEDIA_ROOT` است.
+- آرشیو با AES-256-GCM رمزگذاری می‌شود. کلید ۳۲ بایتی از متغیر محیطی `BACKUP_ENCRYPTION_KEY` خوانده می‌شود و داخل فایل پشتیبان یا Git ذخیره نمی‌شود.
+- نسخه‌ها به‌صورت پیش‌فرض ۳۰ روز نگهداری می‌شوند؛ پاک‌سازی نسخه‌های قدیمی فقط پس از تهیهٔ موفق پشتیبان انجام می‌شود. در صورت تنظیم `BACKUP_OFFSITE_DIR`، فایل رمزگذاری‌شده به دیسک دوم نیز کپی می‌شود و پاک‌سازی ۳۰روزه در هر دو مسیر انجام می‌گیرد.
+- برای زمان‌بندی روزانه در Windows PowerShell با دسترسی Administrator:
+  ```powershell
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install_daily_backup.ps1 -Time "02:00"
+  ```
+  ساعت قابل تغییر و بر اساس ساعت محلی سرور است. رایانه و سرویس PostgreSQL باید در زمان اجرا روشن باشند. برای بررسی وضعیت زمان‌بندی از `Get-ScheduledTask -TaskName "UniversityPurchase-DailyBackup"` و برای اجرای آزمایشی از `Start-ScheduledTask -TaskName "UniversityPurchase-DailyBackup"` استفاده کنید.
+- برای اجرای دستی یا بازیابی، پس از ورود مجدد به Windows (تا متغیرهای کاربر بارگذاری شوند) از مسیر پروژه اجرا کنید:
+  ```powershell
+  $env:BACKUP_DIR = "C:\ProgramData\UniversityPurchase\Backups"
+  .\.venv\Scripts\python.exe manage.py backup_db
+  ```
+- پیش از بازیابی، سرویس وب برنامه را متوقف کنید. نام فایل به‌صورت خودکار در `BACKUP_DIR` و `BACKUP_OFFSITE_DIR` جست‌وجو می‌شود؛ می‌توانید مسیر کامل فایل را نیز بدهید. بازیابی، دیتابیس و فایل‌های رسانه‌ای فعلی را جایگزین می‌کند و فقط با تأیید صریح اجرا می‌شود:
+  ```powershell
+  $env:BACKUP_DIR = "C:\ProgramData\UniversityPurchase\Backups"
+  .\.venv\Scripts\python.exe manage.py restore_backup "UniversityPurchase_YYYYMMDD_HHMMSS_ffffff.upbk" --confirm
+  ```
+- برای نگهداری روی دیسک دوم، مقدار `BACKUP_OFFSITE_DIR` را در `config.env` به مسیر محلی دیسک دوم (مثلاً `D:\UniversityPurchase-Backups`) تنظیم کنید. کلید رمزگذاری را جدا از سرور و پوشه‌های پشتیبان در محل امن نگهداری کنید؛ در صورت گم‌شدن کلید، فایل‌ها بازیابی‌پذیر نیستند.
+- ابزارهای `pg_dump` و `pg_restore` باید در PATH باشند یا مسیر PostgreSQL bin در `PG_BIN` تنظیم شود. اسکریپت زمان‌بندی تنظیمات برنامه را از `.env` یا `config.env` نیز می‌خواند.

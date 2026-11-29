@@ -14,7 +14,6 @@ INSTALLED_APPS = [
     "organization",
     "purchasing",
     "web",
-    "backups",
     "notifications",
 ]
 MIDDLEWARE = [
@@ -42,15 +41,15 @@ LANGUAGE_CODE = "fa"
 TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["accounts.permissions.IsApprovedActiveUser"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
+    "DEFAULT_THROTTLE_RATES": {"password_recovery": "3/hour", "login_captcha": "30/hour"},
 }
 MEDIA_ROOT = BASE_DIR / "media"
 MEDIA_URL = "/media/"
-BACKUP_RETENTION_DAYS = 30
-BACKUP_DIR = BASE_DIR / "backups"

@@ -1,18 +1,18 @@
 from django.core.files.base import ContentFile
 from django.utils import timezone as dj_timezone
 from rest_framework.parsers import MultiPartParser
-from django.db.models import Q
+from django.db.models import F, OuterRef, Q, Subquery
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsApprovedActiveUser, IsLocalManagerOrGeneralManager
 from organization.models import Hospital, UnitMembership
+from organization.permissions import IsGeneralManager
 from organization.scope import can_manage_hospital, is_general_manager, managed_hospital_ids
 
 from . import printing, reports, services
@@ -47,14 +47,31 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
         qs = PurchaseRequest.objects.select_related("hospital", "unit", "requester").prefetch_related("items")
         if is_general_manager(user):
             return qs.order_by("-created_at")
+        first_pending_order = Subquery(
+            PurchaseApproval.objects.filter(
+                request_id=OuterRef("pk"),
+                cycle=OuterRef("cycle"),
+                status=PurchaseApproval.Status.PENDING,
+            ).order_by("order").values("order")[:1]
+        )
+        approver_access = (
+            Q(approvals__approver=user, approvals__cycle=F("cycle"))
+            & (Q(status=PurchaseRequest.Status.APPROVED) | Q(approvals__order__lte=first_pending_order))
+        )
         visible = (
             Q(requester=user)
             | Q(hospital_id__in=managed_hospital_ids(user))
-            | Q(approvals__approver=user)
-            | Q(approvals__referrals__expert=user)
+            | approver_access
+            | Q(approvals__referrals__expert=user, approvals__cycle=F("cycle"))
         )
         if user.approved_role == "purchaser" and user.hospital_id:
             visible |= Q(hospital_id=user.hospital_id, status="approved")
+        # Detail actions still fetch the object so service-layer rules can return
+        # a precise 403; list/retrieve remain restricted to the active step only.
+        if self.action in {"approve", "reject", "refer", "procurement"}:
+            visible |= Q(approvals__approver=user, approvals__cycle=F("cycle"))
+        if self.action == "answer_referral":
+            visible |= Q(approvals__referrals__expert=user)
         return qs.filter(visible).distinct().order_by("-created_at")
 
     def _respond(self, req):
@@ -89,9 +106,9 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         ensure_owner_or_gm(self.request.user, instance)
+        services.delete_request(instance)
         from accounts.audit import log_action
         log_action(self.request.user, "request_delete", f"{instance.number or instance.pk} / {instance.subject}", self.request)
-        services.delete_request(instance)
 
     @action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
@@ -194,12 +211,26 @@ class ApprovalSignatureView(APIView):
     permission_classes = [IsApprovedActiveUser]
 
     def _can_view(self, user, req):
+        current_order = (
+            req.approvals.filter(cycle=req.cycle, status=PurchaseApproval.Status.PENDING)
+            .order_by("order").values_list("order", flat=True).first()
+        )
+        approver_qs = req.approvals.filter(cycle=req.cycle, approver=user)
+        approver_can_view = (
+            approver_qs.exists() if req.status == PurchaseRequest.Status.APPROVED
+            else current_order is not None and approver_qs.filter(order__lte=current_order).exists()
+        )
         return (
             is_general_manager(user)
             or req.requester_id == user.id
             or req.hospital_id in managed_hospital_ids(user)
-            or req.approvals.filter(approver=user).exists()
-            or req.approvals.filter(referrals__expert=user).exists()
+            or approver_can_view
+            or req.approvals.filter(cycle=req.cycle, referrals__expert=user).exists()
+            or (
+                req.status == PurchaseRequest.Status.APPROVED
+                and user.approved_role == "purchaser"
+                and user.hospital_id == req.hospital_id
+            )
         )
 
     def get(self, request, pk):
@@ -209,7 +240,10 @@ class ApprovalSignatureView(APIView):
         name = appr.signature.name.lower()
         content_type = "image/jpeg" if name.endswith((".jpg", ".jpeg")) else "image/png"
         try:
-            return FileResponse(appr.signature.open("rb"), content_type=content_type)
+            response = FileResponse(appr.signature.open("rb"), content_type=content_type)
+            response["Cache-Control"] = "no-store"
+            response["X-Content-Type-Options"] = "nosniff"
+            return response
         except OSError:
             # مسیر در دیتابیس ثبت شده ولی فایل روی دیسک نیست؛ ۵۰۰ ایجاد نمی‌شود.
             raise Http404
@@ -221,25 +255,14 @@ _JPEG_MAGIC = b"\xff\xd8\xff"
 _MAX_LOGO_BYTES = 300 * 1024
 
 
-class IsPurchaserOrWarehouseKeeper(BasePermission):
-    """قالب چاپ فقط برای کارپرداز و انباردار تأییدشده است."""
-
-    message = "فقط کارپرداز و انباردار به قالب چاپ دسترسی دارند."
-
-    def has_permission(self, request, view):
-        return request.user.approved_role in ("purchaser", "warehouse_keeper")
-
-
 def _template_for(request, hospital_id):
     hospital = get_object_or_404(Hospital, pk=hospital_id)
-    if request.user.hospital_id != hospital.pk:
-        raise PermissionDenied("این بیمارستان در محدوده دسترسی شما نیست.")
     tpl, _ = PrintTemplate.objects.get_or_create(hospital=hospital)
     return tpl
 
 
 class PrintTemplateView(APIView):
-    permission_classes = [IsApprovedActiveUser, IsPurchaserOrWarehouseKeeper]
+    permission_classes = [IsApprovedActiveUser, IsGeneralManager]
 
     def get(self, request, hospital_id):
         return Response(PrintTemplateSerializer(_template_for(request, hospital_id)).data)
@@ -253,7 +276,7 @@ class PrintTemplateView(APIView):
 
 
 class PrintLogoView(APIView):
-    permission_classes = [IsApprovedActiveUser, IsPurchaserOrWarehouseKeeper]
+    permission_classes = [IsApprovedActiveUser, IsGeneralManager]
     parser_classes = [MultiPartParser]
 
     def post(self, request, hospital_id):
@@ -270,8 +293,15 @@ class PrintLogoView(APIView):
             ext = ".jpg"
         else:
             raise ValidationError({"logo": "فقط فایل PNG یا JPG مجاز است."})
+        old_logo_name = tpl.logo.name
+        logo_storage = tpl.logo.storage
         stamp = dj_timezone.now().strftime("%Y%m%d%H%M%S")
         tpl.logo.save(f"{tpl.hospital_id}-{stamp}{ext}", ContentFile(data), save=True)
+        if old_logo_name and old_logo_name != tpl.logo.name:
+            try:
+                logo_storage.delete(old_logo_name)
+            except OSError:
+                pass
         return Response({"detail": "لوگو ثبت شد.", "has_logo": True})
 
 
@@ -370,6 +400,7 @@ ATTACHMENT_SIGNATURES = {
 
 
 class RequestAttachmentListView(APIView):
+    permission_classes = [IsApprovedActiveUser]
     parser_classes = [MultiPartParser]
 
     def get(self, request, pk):
@@ -408,6 +439,8 @@ class RequestAttachmentListView(APIView):
 
 
 class RequestAttachmentDetailView(APIView):
+    permission_classes = [IsApprovedActiveUser]
+
     def get(self, request, pk):
         att = get_object_or_404(PurchaseAttachment, pk=pk)
         if not can_access_attachments(request.user, att.request):
@@ -415,7 +448,11 @@ class RequestAttachmentDetailView(APIView):
         from accounts.audit import log_action
         log_action(request.user, "attachment_download",
                    f"درخواست {att.request.number or att.request_id} / {att.original_name}", request)
-        resp = FileResponse(att.file.open("rb"), content_type=att.content_type or "application/octet-stream",
+        try:
+            file_handle = att.file.open("rb")
+        except OSError:
+            raise Http404
+        resp = FileResponse(file_handle, content_type=att.content_type or "application/octet-stream",
                              as_attachment=True, filename=att.original_name)
         resp["Cache-Control"] = "no-store"
         resp["X-Content-Type-Options"] = "nosniff"
@@ -426,7 +463,6 @@ class RequestAttachmentDetailView(APIView):
         if not (att.uploaded_by_id == request.user.id or is_general_manager(request.user)):
             raise PermissionDenied("فقط بارگذارندهٔ فایل یا مدیر کل می‌تواند آن را حذف کند.")
         req, name = att.request, att.original_name
-        att.file.delete(save=False)
         att.delete()
         from accounts.audit import log_action
         log_action(request.user, "attachment_delete", f"درخواست {req.number or req.pk} / {name}", request)

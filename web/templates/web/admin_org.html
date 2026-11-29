@@ -56,20 +56,20 @@
   else addHospitalToggle.style.display = 'inline-flex';
   const list = (r) => (r.data && (r.data.results || r.data)) || [];
   async function loadHospitals(selectedId = null) {
-    const hs = list(await api('/org/hospitals/'));
+    const hs = list(await apiAll('/org/hospitals/'));
     h.innerHTML = hs.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
     if (selectedId !== null && hs.some(x => String(x.id) === String(selectedId))) h.value = String(selectedId);
     await loadAll();
   }
   async function loadAll() {
     const hid = h.value;
-    const units = list(await api(`/org/units/?hospital=${hid}`));
+    const units = list(await apiAll(`/org/units/?hospital=${hid}`));
     up.innerHTML = '<option value="">—</option>' + units.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
     mv.innerHTML = units.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
     units_.innerHTML = units.length ? `<table><tr><th>واحد</th><th>کد</th><th>والد</th></tr>` +
       units.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.code)}</td><td>${esc((units.find(x => x.id === u.parent) || {}).name || '—')}</td></tr>`).join('') + `</table>`
       : 'هنوز واحدی ثبت نشده است.';
-    const users = list(await api('/accounts/users/?status=approved'));
+    const users = list(await apiAll('/accounts/users/?status=approved'));
     const inHospital = users.filter(u => String(u.hospital) === hid);
     mu.innerHTML = inHospital.map(u => `<option value="${u.id}">${esc(u.first_name)} ${esc(u.last_name)} (${esc(u.national_code)})</option>`).join('');
     lu.innerHTML = users.map(u => `<option value="${u.id}">${esc(u.first_name)} ${esc(u.last_name)} (${esc(u.national_code)})</option>`).join('');

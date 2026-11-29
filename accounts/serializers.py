@@ -33,6 +33,7 @@ class RegisterSerializer(serializers.Serializer):
 class LoginSerializer(serializers.Serializer):
     national_code = serializers.CharField()
     password = serializers.CharField(write_only=True)
+    captcha_answer = serializers.CharField(write_only=True, max_length=2)
 
 
 class ChangePasswordSerializer(serializers.Serializer):

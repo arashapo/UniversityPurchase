@@ -55,3 +55,8 @@ htmlcov/
 .env
 .env.*
 !.env.example
+
+# Encrypted database and media backups
+backups_data/
+*.upbk
+backup-task.log
