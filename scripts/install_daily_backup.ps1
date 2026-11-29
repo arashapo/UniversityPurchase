@@ -22,7 +22,8 @@ try {
 $env:BACKUP_ENCRYPTION_KEY=$key
 $env:BACKUP_DIR=$backupDir
 $action=New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$runner`" -ProjectPath `"$project`""
-$trigger=New-ScheduledTaskTrigger -Daily -At $Time
+$runAt=[datetime]::Today.Add([TimeSpan]::Parse($Time))
+$trigger=New-ScheduledTaskTrigger -Daily -At $runAt
 $identity="$env:USERDOMAIN\$env:USERNAME"
 $principal=New-ScheduledTaskPrincipal -UserId $identity -LogonType S4U -RunLevel Highest
 $settings=New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 3) -MultipleInstances IgnoreNew
