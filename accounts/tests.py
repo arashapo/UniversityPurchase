@@ -48,7 +48,30 @@ class AccountTests(TestCase):
         )
 
     def _login(self, nc, password):
-        return APIClient().post("/api/accounts/login/", {"national_code": nc, "password": password}, format="json")
+        client = APIClient()
+        self.assertEqual(client.get("/api/accounts/captcha/").status_code, 200)
+        answer = client.session["login_captcha_answer"]
+        return client.post("/api/accounts/login/", {
+            "national_code": nc, "password": password, "captcha_answer": answer
+        }, format="json")
+
+    def test_login_captcha_is_required_and_one_time(self):
+        client = APIClient()
+        missing = client.post("/api/accounts/login/", {
+            "national_code": self.gm.national_code, "password": PASSWORD
+        }, format="json")
+        self.assertEqual(missing.status_code, 400)
+        self.assertEqual(client.get("/api/accounts/captcha/").status_code, 200)
+        wrong = client.post("/api/accounts/login/", {
+            "national_code": self.gm.national_code, "password": PASSWORD, "captcha_answer": "00"
+        }, format="json")
+        self.assertEqual(wrong.status_code, 400)
+        self.assertEqual(client.get("/api/accounts/captcha/").status_code, 200)
+        answer = client.session["login_captcha_answer"]
+        ok = client.post("/api/accounts/login/", {
+            "national_code": self.gm.national_code, "password": PASSWORD, "captcha_answer": answer
+        }, format="json")
+        self.assertEqual(ok.status_code, 200)
 
     def test_register_creates_pending_user_with_primary_membership(self):
         p = self._register("2000000001", self.h1, self.u1)
