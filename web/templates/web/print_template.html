@@ -4,6 +4,7 @@
 {% block content %}
 <h1>قالب چاپ بیمارستان</h1>
 <div class="card">
+  <label>بیمارستان</label><select id="hospital"></select>
   <label>نام بیمارستان (روی برگه)</label><input id="hn">
   <label>متن سربرگ</label><textarea id="hd" rows="2"></textarea>
   <label>متن پاورقی</label><textarea id="ft" rows="2"></textarea>
@@ -21,8 +22,11 @@
 (async () => {
   const me = await requireLogin();
   if (!me) return;
-  if (!['purchaser', 'warehouse_keeper'].includes(me.approved_role) || !me.hospital) { location.href = '/ui/'; return; }
-  const h = {value: String(me.hospital)};
+  if (!me.is_general_manager) { location.href = '/ui/'; return; }
+  const hr = await apiAll('/org/hospitals/');
+  if (!hr.ok || !hr.data.length) { msg(m, 'فهرست بیمارستان‌ها در دسترس نیست.', false); return; }
+  hospital.innerHTML = hr.data.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  const h = {get value(){ return hospital.value; }};
   async function load() {
     const r = await api(`/purchasing/print-templates/${h.value}/`);
     if (!r.ok) { msg(m, errText(r.data), false); return; }
@@ -30,6 +34,7 @@
     st.value = r.data.store_title; at.value = r.data.accounting_title;
     lg.textContent = r.data.has_logo ? 'لوگو ثبت شده است.' : 'لوگویی ثبت نشده است.';
   }
+  hospital.onchange = load;
   await load();
   save.onclick = async () => {
     const r = await api(`/purchasing/print-templates/${h.value}/`, {method: 'PUT', json: {
