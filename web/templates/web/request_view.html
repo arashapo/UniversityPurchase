@@ -212,6 +212,18 @@
     (q.approvals || []).forEach(a => (a.referrals || []).forEach(r => {
       if (r.expert === me.id && r.status === 'pending') myReferrals.push(r);
     }));
+    const myApprovalOrders = (q.approvals || []).filter(a => a.approver === me.id && a.order > 0).map(a => a.order);
+    const approvalAttachmentAccess = q.status === 'approved'
+      ? myApprovalOrders.length > 0
+      : !!pending && myApprovalOrders.some(order => order <= pending.order);
+    const myReviewOrders = (q.pre_reviews || []).filter(r => r.reviewer === me.id).map(r => r.order);
+    const reviewAttachmentAccess = pendingReview
+      ? myReviewOrders.some(order => order <= pendingReview.order)
+      : myReviewOrders.length > 0;
+    const referralAttachmentAccess = (q.approvals || []).some(a =>
+      (a.referrals || []).some(r => r.expert === me.id));
+    const canUploadAttachments = isOwner || me.is_general_manager || me.is_manager
+      || approvalAttachmentAccess || reviewAttachmentAccess || referralAttachmentAccess;
 
     let h = `<div class="card">
       <div class="row"><div><h1>${esc(q.subject)}</h1>
@@ -238,7 +250,7 @@
     h += `<div class="card"><h2>پيوست فايل </h2>
       <p class="muted">عکس، PDF، اکسل یا ورد؛ هر فایل حداکثر ۲۰ مگابایت، حداکثر ۱۰ فایل. ثبت‌کننده، مدیران مجاز، تأییدکنندگان در نوبت، کارشناسان ارجاع‌شده و کارپرداز فعال همان بیمارستان پس از تأیید نهایی به ضمائم دسترسی دارند.</p>
       <div id="attList" class="muted">در حال بارگذاری…</div>
-      <div class="row" style="margin-top:10px">
+      <div class="row" style="margin-top:10px;display:${canUploadAttachments ? 'flex' : 'none'}">
         <input type="file" id="attFile" accept=".png,.jpg,.jpeg,.pdf,.xlsx,.xls,.docx,.doc">
         <button class="ghost" type="button" id="attUp">افزودن فایل</button>
       </div>
@@ -356,7 +368,7 @@
     box.innerHTML = rows.length ? rows.map(a => `<div class="reg-row">
         <div style="flex:1">${esc(a.original_name)} <span class="muted small">(${(a.size / 1024).toFixed(0)} کیلوبایت · ${esc(a.uploaded_by_name)})</span></div>
         <a class="ghost btn" target="_blank" href="/api/purchasing/attachments/${a.id}/">دریافت</a>
-        <button class="danger" data-id="${a.id}">حذف</button>
+        ${a.uploaded_by === me.id || me.is_general_manager ? `<button class="danger" data-id="${a.id}">حذف</button>` : ''}
       </div>`).join('') : '<div class="muted">فایلی ضمیمه نشده است.</div>';
     box.querySelectorAll('button[data-id]').forEach(btn => btn.onclick = async () => {
       if (!await askYesNo('این فایل حذف شود؟')) return;
