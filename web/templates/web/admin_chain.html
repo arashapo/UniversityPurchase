@@ -5,7 +5,7 @@
 <h1>گردش تأیید بیمارستان</h1>
 <div class="card">
   <label>بیمارستان</label><select id="h"></select>
-  <p class="muted" style="margin-top:10px">دقیقاً ۳ تأییدکننده لازم است. هر تأییدکننده باید کاربر تأییدشدهٔ همین بیمارستان باشد. امضای ثبت‌کننده به‌صورت خودکار اولین امضا است.</p>
+  <p class="muted" style="margin-top:10px">حداقل ۳ و حداکثر ۱۰ تأییدکننده لازم است. هر تأییدکننده باید کاربر تأییدشدهٔ همین بیمارستان باشد. امضای ثبت‌کننده به‌صورت خودکار اولین امضا است.</p>
   <div id="steps"></div>
   <div style="margin-top:12px;display:flex;gap:8px">
     <button class="ghost" id="add">افزودن مرحله</button>
@@ -37,7 +37,7 @@
     syncAddButton();
   }
   function syncAddButton() {
-    add.disabled = steps.querySelectorAll('.row').length >= 3;
+    add.disabled = steps.querySelectorAll('.row').length >= 10;
   }
   async function load() {
     steps.innerHTML = '';
@@ -47,7 +47,7 @@
     if (!r.data.length) addRow();
   }
   h.onchange = load;
-  add.onclick = () => { if (steps.querySelectorAll('.row').length < 3) addRow(); };
+  add.onclick = () => { if (steps.querySelectorAll('.row').length < 10) addRow(); };
   save.onclick = async () => {
     const rows = [...steps.querySelectorAll('.row')].map(d => {
       const sel = d.querySelector('select');
