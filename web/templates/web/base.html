@@ -72,7 +72,7 @@ img.sig{max-height:50px}
   <nav style="display:flex;flex-direction:column;gap:4px">
     <a href="/ui/" data-nav="dashboard">داشبورد</a>
     <a href="/ui/requests/new/" data-nav="new">ثبت درخواست جدید</a>
-    <a href="/ui/reports/" data-nav="reports">گزارش‌ها</a>
+    <a class="mgr" href="/ui/reports/" data-nav="reports">گزارش‌ها</a>
     <a class="prt gm" style="display:none" href="/ui/print-template/" data-nav="print">قالب رسمی چاپ</a>
     <div class="grp adm">مدیریت</div>
     <a class="adm" href="/ui/admin/users/" data-nav="users">مدیریت کاربران</a>
@@ -162,7 +162,9 @@ async function requireLogin() {
     location.href = '/ui/change-password/';
     return null;
   }
-  if (!r.data.is_manager) document.querySelectorAll('.adm').forEach(el => el.style.display = 'none');
+  if (!r.data.is_manager) {
+    document.querySelectorAll('.adm, .mgr').forEach(el => el.style.display = 'none');
+  }
   if (r.data.is_general_manager) {
     document.querySelectorAll('.gm').forEach(el => el.style.display = '');
     startOnlineCount();
