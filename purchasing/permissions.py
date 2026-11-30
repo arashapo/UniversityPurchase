@@ -10,7 +10,7 @@ def ensure_owner_or_gm(user, req):
 
 def can_access_attachments(user, req):
     """ثبت‌کننده، مدیران محدوده، تأییدکنندگان تا نوبت فعلی، کارشناسان همان دور و کارپرداز مجازند."""
-    from .models import PurchaseApproval
+    from .models import PreApprovalReview, PurchaseApproval
 
     if is_general_manager(user) or req.requester_id == user.id:
         return True
@@ -30,6 +30,14 @@ def can_access_attachments(user, req):
         return True
     if current_order is not None and approver_qs.filter(order__lte=current_order).exists():
         return True
+    if PreApprovalReview.objects.filter(request=req, cycle=req.cycle, reviewer=user).exists():
+        pending_review_order = PreApprovalReview.objects.filter(
+            request=req, cycle=req.cycle, status=PreApprovalReview.Status.PENDING
+        ).order_by("order").values_list("order", flat=True).first()
+        if pending_review_order is None or PreApprovalReview.objects.filter(
+            request=req, cycle=req.cycle, reviewer=user, order__lte=pending_review_order
+        ).exists():
+            return True
     return PurchaseApproval.objects.filter(
         request=req, cycle=req.cycle, referrals__expert=user
     ).exists()
