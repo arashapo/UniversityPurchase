@@ -47,3 +47,19 @@ def print_template_page(request):
     if not allowed:
         return redirect("/ui/")
     return render(request, "web/print_template.html")
+
+
+def monitoring_page(request):
+    """صفحه پایش سلامت سامانه فقط برای مدیر اصلی واقعی."""
+    user = request.user
+    if not user.is_authenticated:
+        return redirect("/ui/login/")
+    if (
+        not user.is_active
+        or not user.is_superuser
+        or user.manually_locked
+        or user.is_login_locked()
+        or user.must_change_password
+    ):
+        return redirect("/ui/")
+    return render(request, "web/admin_monitoring.html")
