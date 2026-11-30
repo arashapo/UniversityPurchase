@@ -7,7 +7,7 @@ from pathlib import Path
 import psutil
 from django.conf import settings
 from django.core.cache import cache
-from django.db import connection, DatabaseError
+from django.db import connection
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from rest_framework.permissions import BasePermission, IsAuthenticated
@@ -15,7 +15,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import AuditLog, User
-from organization.permissions import IsGeneralManager
 from purchasing.models import PurchaseAttachment, PurchaseRequest
 
 
