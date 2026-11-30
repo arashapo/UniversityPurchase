@@ -654,9 +654,9 @@ class AttachmentTests(TestCase):
             )
             self.assertEqual(result.status_code, 200, result.data)
 
-        self.assertEqual(
-            c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200
-        )
+        listing = c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/")
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(listing.data[0]["uploaded_by"], self.requester.pk)
         self.assertEqual(c.get(f"/api/purchasing/attachments/{attachment_id}/").status_code, 200)
         self.assertEqual(self._upload(c).status_code, 403)
         # کارپرداز اجازه حذف فایل ثبت‌کننده را ندارد.
