@@ -3,10 +3,12 @@ ${env:DJANGO_SECRET_KEY} = $p.DJANGO_SECRET_KEY
 ${env:DJANGO_DEBUG} = $p.DJANGO_DEBUG
 ${env:DJANGO_ALLOWED_HOSTS} = $p.DJANGO_ALLOWED_HOSTS
 ${env:DJANGO_CSRF_ORIGINS} = $p.DJANGO_CSRF_ORIGINS
-Set-Location 'D:\main po\drkhast kharid 01\v2'
+Set-Location 'D:\main po\drkhast kharid 01\v4'
 Write-Host "DEBUG=$env:DJANGO_DEBUG"
 Write-Host "SECRET_KEY set (hidden): $([bool]$env:DJANGO_SECRET_KEY)"
-$pi = Start-Process -FilePath python -ArgumentList "manage.py","runserver","0.0.0.0:8000" -WorkingDirectory "D:\main po\drkhast kharid 01\v2" -RedirectStandardOutput "runserver.out.log" -RedirectStandardError "runserver.err.log" -PassThru
+$python = Join-Path (Get-Location) ".venv\Scripts\python.exe"
+if (-not (Test-Path $python)) { throw "Python محیط مجازی پیدا نشد: $python" }
+$pi = Start-Process -FilePath $python -ArgumentList "manage.py","runserver","0.0.0.0:8000" -WorkingDirectory "D:\main po\drkhast kharid 01\v4" -RedirectStandardOutput "runserver.out.log" -RedirectStandardError "runserver.err.log" -PassThru
 Start-Sleep -Seconds 5
 Write-Host "--- runserver.out.log tail ---"
 Get-Content runserver.out.log -Tail 20 -ErrorAction SilentlyContinue
