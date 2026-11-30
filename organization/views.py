@@ -129,7 +129,9 @@ class HospitalRoleViewSet(
     permission_classes = [IsApprovedActiveUser, IsGeneralManager]
 
     def get_queryset(self):
-        qs = HospitalRole.objects.select_related("user", "hospital").filter(is_active=True)
+        qs = HospitalRole.objects.select_related("user", "hospital").filter(
+            role=HospitalRole.Role.LOCAL_MANAGER, is_active=True
+        )
         hospital_id = _int_param(self.request, "hospital")
         if hospital_id:
             qs = qs.filter(hospital_id=hospital_id)
@@ -143,7 +145,10 @@ class HospitalRoleViewSet(
 
     @action(detail=True, methods=["post"])
     def revoke(self, request, pk=None):
-        revoke_local_manager(self.get_object())
+        role = self.get_object()
+        if role.role != HospitalRole.Role.LOCAL_MANAGER:
+            raise ValidationError({"detail": "این نقش، مدیر محلی نیست."})
+        revoke_local_manager(role)
         return Response(status=204)
 
 
