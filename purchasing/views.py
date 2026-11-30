@@ -12,8 +12,7 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from accounts.permissions import IsApprovedActiveUser, IsLocalManagerOrGeneralManager
-from organization.models import Hospital, UnitMembership
-from organization.permissions import IsGeneralManager
+from organization.models import Hospital, HospitalRole, UnitMembership
 from organization.scope import can_manage_hospital, is_general_manager, managed_hospital_ids
 
 from . import printing, reports, services
@@ -353,14 +352,28 @@ _JPEG_MAGIC = b"\xff\xd8\xff"
 _MAX_LOGO_BYTES = 300 * 1024
 
 
+def _ensure_print_template_access(user, hospital):
+    if is_general_manager(user) or can_manage_hospital(user, hospital.pk):
+        return
+    if HospitalRole.objects.filter(
+        user=user,
+        hospital=hospital,
+        role=HospitalRole.Role.PROCUREMENT_AGENT,
+        is_active=True,
+    ).exists():
+        return
+    raise PermissionDenied("فقط کارپرداز همان بیمارستان، مدیر محلی یا مدیر کل به قالب چاپ دسترسی دارد.")
+
+
 def _template_for(request, hospital_id):
-    hospital = get_object_or_404(Hospital, pk=hospital_id)
+    hospital = get_object_or_404(Hospital, pk=hospital_id, is_active=True)
+    _ensure_print_template_access(request.user, hospital)
     tpl, _ = PrintTemplate.objects.get_or_create(hospital=hospital)
     return tpl
 
 
 class PrintTemplateView(APIView):
-    permission_classes = [IsApprovedActiveUser, IsGeneralManager]
+    permission_classes = [IsApprovedActiveUser]
 
     def get(self, request, hospital_id):
         return Response(PrintTemplateSerializer(_template_for(request, hospital_id)).data)
@@ -374,7 +387,7 @@ class PrintTemplateView(APIView):
 
 
 class PrintLogoView(APIView):
-    permission_classes = [IsApprovedActiveUser, IsGeneralManager]
+    permission_classes = [IsApprovedActiveUser]
     parser_classes = [MultiPartParser]
 
     def post(self, request, hospital_id):
