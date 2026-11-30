@@ -190,6 +190,7 @@ class ProcurementEntry(models.Model):
     """ثبت‌های کارپردازی؛ هر وضعیت یا یادداشت یک ردیف است و حذف نمی‌شود."""
 
     class Kind(models.TextChoices):
+        WORKFLOW_STATUS = "workflow_status", "وضعیت گردش کارپردازی"
         PURCHASE_STATUS = "purchase_status", "وضعیت خرید"
         SUPPLY_STATUS = "supply_status", "وضعیت تأمین کالا"
         PROGRESS = "progress", "میزان پیشرفت"
@@ -203,6 +204,7 @@ class ProcurementEntry(models.Model):
     )
     kind = models.CharField(max_length=20, choices=Kind.choices)
     text = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=20, blank=True, default="")
     percent = models.PositiveSmallIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
