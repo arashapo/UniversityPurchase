@@ -419,6 +419,7 @@
       r = await api(`/purchasing/requests/${id}/`, {method: 'DELETE'});
       if (r.ok) { location.href = '/ui/'; return; }
     }
+    if (act === 'sign-pre-review' && r && r.ok) { alert('امضای شما ثبت شد و درخواست به نفر بعدی ارسال شد.'); location.href = '/ui/'; return; }
     if (r && !r.ok) alert(errText(r.data));
     else if (r) load();
   };
