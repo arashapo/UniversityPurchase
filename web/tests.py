@@ -5,7 +5,7 @@ class UiTests(TestCase):
     def test_pages_render(self):
         client = Client()
         for page in ["/ui/login/", "/ui/register/", "/ui/", "/ui/requests/new/",
-                     "/ui/requests/view/", "/ui/reports/", "/ui/print-template/", "/ui/signature/",
+                     "/ui/requests/view/", "/ui/reports/", "/ui/signature/",
                      "/ui/admin/users/", "/ui/admin/chain/", "/ui/admin/org/", "/ui/notifications/"]:
             self.assertEqual(client.get(page).status_code, 200, page)
 
@@ -119,3 +119,50 @@ class PrivateMediaTests(TestCase):
                 )
                 response = Client().get(user.signature.url)
                 self.assertEqual(response.status_code, 404)
+
+
+
+class PrintTemplatePageAccessTests(TestCase):
+    def setUp(self):
+        from accounts.models import User
+        from organization.models import Hospital, HospitalRole
+        self.hospital = Hospital.objects.create(name="بیمارستان صفحه چاپ", code="WEBPT1")
+        self.gm = User.objects.create_user(
+            national_code="8000000001", password="Strong-pass-123",
+            first_name="مدیر", last_name="کل", is_general_manager=True,
+            approval_status="approved",
+        )
+        self.manager = User.objects.create_user(
+            national_code="8000000002", password="Strong-pass-123",
+            first_name="مدیر", last_name="محلی", hospital=self.hospital,
+            approval_status="approved",
+        )
+        HospitalRole.objects.create(
+            user=self.manager, hospital=self.hospital, role=HospitalRole.Role.LOCAL_MANAGER
+        )
+        self.purchaser = User.objects.create_user(
+            national_code="8000000003", password="Strong-pass-123",
+            first_name="کار", last_name="پرداز", hospital=self.hospital,
+            approval_status="approved",
+        )
+        HospitalRole.objects.create(
+            user=self.purchaser, hospital=self.hospital,
+            role=HospitalRole.Role.PROCUREMENT_AGENT,
+        )
+        self.other = User.objects.create_user(
+            national_code="8000000004", password="Strong-pass-123",
+            first_name="کاربر", last_name="عادی", hospital=self.hospital,
+            approval_status="approved",
+        )
+
+    def test_only_purchaser_and_managers_can_open_page(self):
+        client = Client()
+        self.assertEqual(client.get("/ui/print-template/").status_code, 302)
+        client.force_login(self.other)
+        self.assertEqual(client.get("/ui/print-template/").status_code, 302)
+        client.force_login(self.purchaser)
+        self.assertEqual(client.get("/ui/print-template/").status_code, 200)
+        client.force_login(self.manager)
+        self.assertEqual(client.get("/ui/print-template/").status_code, 200)
+        client.force_login(self.gm)
+        self.assertEqual(client.get("/ui/print-template/").status_code, 200)
