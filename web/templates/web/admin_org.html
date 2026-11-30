@@ -19,7 +19,7 @@
 </div>
 <div class="card">
   <h2>بیمارستان و واحد</h2>
-  <div class="row"><div><label>بیمارستان</label><select id="h"></select></div></div>
+  <div class="row"><div><label>بیمارستان</label><select id="h"></select></div><div style="align-self:end"><button id="editHospital" type="button" class="ghost" style="display:none">ویرایش بیمارستان</button></div></div>
   <div id="units" class="muted" style="margin-top:10px"></div>
   <hr style="border:0;border-top:1px solid var(--line2);margin:16px 0">
   <div class="row">
@@ -66,8 +66,8 @@
     const units = list(await apiAll(`/org/units/?hospital=${hid}`));
     up.innerHTML = '<option value="">—</option>' + units.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
     mv.innerHTML = units.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
-    units_.innerHTML = units.length ? `<table><tr><th>واحد</th><th>کد</th><th>والد</th></tr>` +
-      units.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.code)}</td><td>${esc((units.find(x => x.id === u.parent) || {}).name || '—')}</td></tr>`).join('') + `</table>`
+    units_.innerHTML = units.length ? `<table><tr><th>واحد</th><th>کد</th><th>والد</th>${isGM ? '<th>عملیات</th>' : ''}</tr>` +
+      units.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.code)}</td><td>${esc((units.find(x => x.id === u.parent) || {}).name || '—')}</td>${isGM ? `<td><button type="button" class="ghost" data-edit-unit="${u.id}">ویرایش</button></td>` : ''}</tr>`).join('') + `</table>`
       : 'هنوز واحدی ثبت نشده است.';
     const users = list(await apiAll('/accounts/users/?status=approved'));
     const inHospital = users.filter(u => String(u.hospital) === hid);
@@ -81,6 +81,7 @@
   }
   const units_ = document.getElementById('units');
   h.onchange = loadAll;
+  if (isGM) editHospital.style.display = 'inline-flex';
   addUnit.onclick = async () => {
     const r = await api('/org/units/', {method: 'POST', json: {hospital: Number(h.value), name: un.value, code: uc.value,
       parent: up.value ? Number(up.value) : null}});
@@ -91,6 +92,35 @@
     if (r.ok) { msg(m, 'عضویت ثبت شد.', true); } else msg(m, errText(r.data), false);
   };
   if (isGM) {
+    editHospital.onclick = async () => {
+      const selected = h.value;
+      if (!selected) return;
+      const current = list(await apiAll('/org/hospitals/')).find(x => String(x.id) === String(selected));
+      if (!current) return;
+      const name = prompt('نام بیمارستان:', current.name);
+      if (name === null) return;
+      const code = prompt('کد بیمارستان:', current.code);
+      if (code === null) return;
+      if (!name.trim() || !code.trim()) { msg(m, 'نام و کد بیمارستان نمی‌تواند خالی باشد.', false); return; }
+      const r = await api(`/org/hospitals/${selected}/`, {method: 'PATCH', json: {name: name.trim(), code: code.trim()}});
+      if (r.ok) { msg(m, 'اطلاعات بیمارستان ویرایش شد.', true); await loadHospitals(selected); }
+      else msg(m, errText(r.data), false);
+    };
+    units_.onclick = async (e) => {
+      const button = e.target.closest('[data-edit-unit]');
+      if (!button) return;
+      const unitId = button.dataset.editUnit;
+      const current = list(await apiAll(`/org/units/?hospital=${h.value}`)).find(x => String(x.id) === String(unitId));
+      if (!current) return;
+      const name = prompt('نام واحد:', current.name);
+      if (name === null) return;
+      const code = prompt('کد واحد:', current.code);
+      if (code === null) return;
+      if (!name.trim() || !code.trim()) { msg(m, 'نام و کد واحد نمی‌تواند خالی باشد.', false); return; }
+      const r = await api(`/org/units/${unitId}/`, {method: 'PATCH', json: {name: name.trim(), code: code.trim()}});
+      if (r.ok) { msg(m, 'واحد ویرایش شد.', true); await loadAll(); }
+      else msg(m, errText(r.data), false);
+    };
     addHospitalToggle.onclick = () => {
       hospitalForm.style.display = hospitalForm.style.display === 'none' ? 'block' : 'none';
       if (hospitalForm.style.display !== 'none') hn.focus();
