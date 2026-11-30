@@ -28,7 +28,7 @@ $env:DJANGO_DEBUG = "1"
 
 python manage.py migrate
 python manage.py check
-python manage.py test
+./run_full_check.ps1
 python manage.py runserver
 ```
 
@@ -45,10 +45,10 @@ python manage.py createsuperuser
 ## اجرای تست‌ها
 
 ```powershell
-python manage.py test
+.\run_full_check.ps1
 ```
 
-تنظیمات تست از SQLite حافظه‌ای استفاده می‌کند؛ اجرای تست‌ها به دیتابیس عملیاتی PostgreSQL وابسته نیست.
+این اسکریپت کدها را کامپایل می‌کند، بررسی Django و نبود migration جاافتاده را اجرا می‌کند و سپس همهٔ تست‌ها را با `procurement.test_settings` اجرا می‌کند. تست‌ها از SQLite حافظه‌ای و پوشهٔ جداگانهٔ `test_media` استفاده می‌کنند؛ به دیتابیس عملیاتی و فایل‌های واقعی `media` دست نمی‌زنند. برای اجرای دستی تست‌ها نیز ابتدا `$env:DJANGO_SETTINGS_MODULE = "procurement.test_settings"` را تنظیم کنید.
 
 ## متغیرهای محیطی
 
