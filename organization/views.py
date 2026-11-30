@@ -4,7 +4,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from accounts.permissions import IsApprovedActiveUser
 from rest_framework.response import Response
 
-from .models import HospitalRole
+from .models import Hospital, HospitalRole
+from accounts.models import User
 from .permissions import IsGeneralManager
 from .scope import can_manage_hospital, scoped_hospitals, scoped_memberships, scoped_units
 from .serializers import (
@@ -143,4 +144,61 @@ class HospitalRoleViewSet(
     @action(detail=True, methods=["post"])
     def revoke(self, request, pk=None):
         revoke_local_manager(self.get_object())
+        return Response(status=204)
+
+
+class HospitalPurchaserViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
+    serializer_class = HospitalRoleSerializer
+    permission_classes = [IsApprovedActiveUser]
+
+    def get_queryset(self):
+        hospital_id = _int_param(self.request, "hospital")
+        if not hospital_id:
+            return HospitalRole.objects.none()
+        if not can_manage_hospital(self.request.user, hospital_id):
+            raise PermissionDenied("این بیمارستان در محدوده دسترسی شما نیست.")
+        return HospitalRole.objects.select_related("user", "hospital").filter(
+            hospital_id=hospital_id,
+            role=HospitalRole.Role.PROCUREMENT_AGENT,
+            is_active=True,
+        ).order_by("user__last_name", "user__first_name")
+
+    def create(self, request, *args, **kwargs):
+        hospital_id = request.data.get("hospital")
+        user_id = request.data.get("user")
+        if not str(hospital_id or "").isdigit() or not str(user_id or "").isdigit():
+            raise ValidationError({"detail": "بیمارستان و کاربر باید مشخص شوند."})
+        hospital = Hospital.objects.filter(pk=int(hospital_id), is_active=True).first()
+        user = User.objects.filter(pk=int(user_id)).first()
+        if not hospital or not user:
+            raise ValidationError({"detail": "بیمارستان یا کاربر پیدا نشد."})
+        if not can_manage_hospital(request.user, hospital.pk):
+            raise PermissionDenied("این بیمارستان در محدوده دسترسی شما نیست.")
+        if user.hospital_id != hospital.pk:
+            raise ValidationError({"user": "کاربر باید متعلق به همین بیمارستان باشد."})
+        if not user.is_active or user.approval_status != User.ApprovalStatus.APPROVED:
+            raise ValidationError({"user": "فقط کاربر فعال و تأییدشده را می‌توان کارپرداز کرد."})
+        role = HospitalRole.objects.filter(
+            user=user, hospital=hospital, role=HospitalRole.Role.PROCUREMENT_AGENT
+        ).first()
+        if role and role.is_active:
+            return Response(self.get_serializer(role).data, status=200)
+        if role:
+            role.is_active = True
+            role.save(update_fields=["is_active", "updated_at"])
+        else:
+            role = HospitalRole.objects.create(
+                user=user, hospital=hospital, role=HospitalRole.Role.PROCUREMENT_AGENT
+            )
+        return Response(self.get_serializer(role).data, status=201)
+
+    @action(detail=True, methods=["post"])
+    def revoke(self, request, pk=None):
+        role = self.get_object()
+        if role.role != HospitalRole.Role.PROCUREMENT_AGENT:
+            raise ValidationError({"detail": "این نقش کارپردازی نیست."})
+        if not can_manage_hospital(request.user, role.hospital_id):
+            raise PermissionDenied("این بیمارستان در محدوده دسترسی شما نیست.")
+        role.is_active = False
+        role.save(update_fields=["is_active", "updated_at"])
         return Response(status=204)
