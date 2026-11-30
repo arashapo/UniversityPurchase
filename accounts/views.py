@@ -103,6 +103,12 @@ class MeView(APIView):
         data = UserSerializer(request.user).data
         data["is_general_manager"] = is_general_manager(request.user)
         data["is_manager"] = data["is_general_manager"] or bool(managed_hospital_ids(request.user))
+        data["is_purchaser"] = HospitalRole.objects.filter(
+            user=request.user,
+            hospital_id=request.user.hospital_id,
+            role=HospitalRole.Role.PROCUREMENT_AGENT,
+            is_active=True,
+        ).exists()
         data["has_signature"] = request.user.has_valid_signature()
         data["signature_missing"] = bool(request.user.signature) and not request.user.has_valid_signature()
         return Response(data)
