@@ -38,6 +38,11 @@
   </div>
   <div style="margin-top:10px"><button id="addMember">افزودن عضویت</button></div>
 </div>
+<div class="card">
+  <h2>تعیین کارپردازان بیمارستان</h2>
+  <p class="muted">همه کاربران به‌صورت پیش‌فرض کارپرداز نیستند. مدیر می‌تواند این گزینه را برای یک یا چند کاربر فعال یا غیرفعال کند. این نقش مستقل از تأییدکننده بودن است.</p>
+  <div id="purchaserUsers" class="muted" style="margin-top:10px">در حال بارگذاری...</div>
+</div>
 <div class="card" id="gmOnly">
   <h2>مدیران محلی <span class="muted">(فقط مدیر کل)</span></h2>
   <div class="row"><div><label>کاربر</label><select id="lu"></select></div></div>
@@ -73,6 +78,13 @@
     const inHospital = users.filter(u => String(u.hospital) === hid);
     mu.innerHTML = inHospital.map(u => `<option value="${u.id}">${esc(u.first_name)} ${esc(u.last_name)} (${esc(u.national_code)})</option>`).join('');
     lu.innerHTML = users.map(u => `<option value="${u.id}">${esc(u.first_name)} ${esc(u.last_name)} (${esc(u.national_code)})</option>`).join('');
+    const purchaserRoles = list(await api(`/org/purchasers/?hospital=${hid}`));
+    const purchaserByUser = new Map(purchaserRoles.map(x => [String(x.user), x]));
+    purchaserUsers.innerHTML = inHospital.length ? '<table><tr><th>نام کاربر</th><th>کارپرداز</th></tr>' +
+      inHospital.map(u => {
+        const role = purchaserByUser.get(String(u.id));
+        return `<tr><td>${esc(u.first_name)} ${esc(u.last_name)} (${esc(u.national_code)})</td><td><label style="display:inline-flex;align-items:center;gap:8px"><input type="checkbox" style="width:auto" data-purchaser-user="${u.id}" data-purchaser-role="${role ? role.id : ''}" ${role ? 'checked' : ''}> فعال</label></td></tr>`;
+      }).join('') + '</table>' : 'کاربر تأییدشده‌ای برای این بیمارستان وجود ندارد.';
     if (isGM) {
       const lm = list(await api(`/org/local-managers/?hospital=${hid}`));
       lms.innerHTML = lm.length ? '<table><tr><th>مدیر محلی</th><th></th></tr>' + lm.map(x =>
@@ -81,6 +93,21 @@
   }
   const units_ = document.getElementById('units');
   h.onchange = loadAll;
+  purchaserUsers.onchange = async (e) => {
+    const checkbox = e.target.closest('[data-purchaser-user]');
+    if (!checkbox) return;
+    checkbox.disabled = true;
+    const userId = Number(checkbox.dataset.purchaserUser);
+    const roleId = checkbox.dataset.purchaserRole;
+    const endpoint = checkbox.checked ? '/org/purchasers/' : `/org/purchasers/${roleId}/revoke/`;
+    const payload = checkbox.checked
+      ? {method: 'POST', json: {user: userId, hospital: Number(h.value)}}
+      : {method: 'POST'};
+    const r = await api(endpoint, payload);
+    if (r.ok) msg(m, checkbox.checked ? 'کاربر به‌عنوان کارپرداز فعال شد.' : 'نقش کارپردازی غیرفعال شد.', true);
+    else msg(m, errText(r.data), false);
+    await loadAll();
+  };
   if (isGM) editHospital.style.display = 'inline-flex';
   addUnit.onclick = async () => {
     const r = await api('/org/units/', {method: 'POST', json: {hospital: Number(h.value), name: un.value, code: uc.value,
