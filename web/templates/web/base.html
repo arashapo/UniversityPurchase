@@ -169,7 +169,7 @@ async function requireLogin() {
   }
   if (r.data.is_general_manager) {
     document.querySelectorAll('.gm').forEach(el => el.style.display = '');
-    startOnlineCount();
+    if (!location.pathname.startsWith('/ui/admin/monitoring/')) startOnlineCount();
   }
   if (r.data.is_superuser) document.querySelectorAll('.superadmin').forEach(el => el.style.display = '');
   if (r.data.is_general_manager || r.data.is_manager || r.data.is_purchaser) document.querySelectorAll('.prt').forEach(el => el.style.display = '');
