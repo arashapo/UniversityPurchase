@@ -53,7 +53,7 @@
   function renderTree(q) {
     const aps = q.approvals || [];
     const pendingReview = (q.pre_reviews || []).find(r => r.status === 'pending');
-    const cur = q.status === 'submitted' ? (pendingReview ? {approver_name: pendingReview.reviewer_name, label: 'بررسی اولیه'} : aps.find(a => a.status === 'pending')) : null;
+    const cur = q.status === 'submitted' ? (pendingReview ? {approver_name: pendingReview.reviewer_name, label: 'بررسی اولیه', isReview: true, id: pendingReview.id} : aps.find(a => a.status === 'pending')) : null;
     let banner;
     if (q.status === 'draft') banner = ['idle', 'این درخواست هنوز ثبت نشده است؛ پس از «ثبت برای تأیید»، مسیر گردش و امضاها در همین‌جا نمایش داده می‌شود.'];
     else if (q.status === 'approved') banner = ['ok', '✔ درخواست تأیید نهایی شد و همهٔ مراحل امضا شده‌اند.'];
@@ -67,8 +67,13 @@
     if (q.status === 'draft') {
       nodes.push(`<li class="pend"><div class="dot">۰</div><div class="nd"><div class="who"><b>ثبت‌کننده</b><div class="muted">${esc(q.requester_name)}</div></div></div></li>`);
     }
+    (q.pre_reviews || []).forEach(r => {
+      const cls = r.status === 'approved' ? 'done' : r.status === 'cancelled' ? 'can' : (cur && cur.isReview && cur.id === r.id ? 'cur' : 'pend');
+      const state = r.status === 'approved' ? '<span class="badge b-green">امضا شد</span>' : r.status === 'cancelled' ? '<span class="badge b-gray">لغو شد</span>' : (cls === 'cur' ? '<span class="badge b-blue">اکنون در اختیار ایشان است</span>' : '<span class="badge b-gray">منتظر رسیدن نوبت</span>');
+      nodes.push(`<li class="${cls}"><div class="dot">ب${r.order}</div><div class="nd"><div class="who"><b>بررسی اولیه ${r.order}</b><div>${esc(r.reviewer_name)}</div><div>${state}</div></div></div></li>`);
+    });
     aps.forEach(a => {
-      const cls = a.status === 'approved' ? 'done' : a.status === 'rejected' ? 'rej' : a.status === 'cancelled' ? 'can' : (cur && cur.id === a.id ? 'cur' : 'pend');
+      const cls = a.status === 'approved' ? 'done' : a.status === 'rejected' ? 'rej' : a.status === 'cancelled' ? 'can' : (cur && !cur.isReview && cur.id === a.id ? 'cur' : 'pend');
       let state;
       if (a.status === 'approved') state = `<span class="badge b-green">امضا شد</span> <span class="muted small">${esc(fa(a.signed_at))}</span>`;
       else if (a.status === 'rejected') state = `<span class="badge b-red">رد شد</span> <span class="muted small">${esc(fa(a.decided_at))}</span>`;
