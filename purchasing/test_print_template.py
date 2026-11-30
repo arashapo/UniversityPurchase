@@ -13,7 +13,7 @@ class PrintTemplatePolicyTests(TestCase):
         self.hospital=Hospital.objects.create(name="بیمارستان آزمایش",code="PT1")
         self.unit=OrgUnit.objects.create(hospital=self.hospital,name="واحد",code="PTU1")
         self.gm=User.objects.create_user(national_code="7000000001",password=PASSWORD,first_name="مدیر",last_name="کل",is_general_manager=True,approval_status="approved")
-        self.purchaser=User.objects.create_user(national_code="7000000002",password=PASSWORD,first_name="کار",last_name="پرداز",hospital=self.hospital,approved_role="normal_user",approval_status="approved")
+        self.purchaser=User.objects.create_user(national_code="7000000002",password=PASSWORD,first_name="کار",last_name="پرداز",hospital=self.hospital,approved_role="purchaser",approval_status="approved")
         HospitalRole.objects.create(user=self.purchaser,hospital=self.hospital,role=HospitalRole.Role.PROCUREMENT_AGENT)
         self.local_manager=User.objects.create_user(national_code="7000000003",password=PASSWORD,first_name="مدیر",last_name="محلی",hospital=self.hospital,approval_status="approved")
         HospitalRole.objects.create(user=self.local_manager,hospital=self.hospital,role=HospitalRole.Role.LOCAL_MANAGER)
