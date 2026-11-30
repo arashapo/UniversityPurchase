@@ -52,7 +52,8 @@
   // ---------- ساختار درختی گردش ----------
   function renderTree(q) {
     const aps = q.approvals || [];
-    const cur = q.status === 'submitted' ? aps.find(a => a.status === 'pending') : null;
+    const pendingReview = (q.pre_reviews || []).find(r => r.status === 'pending');
+    const cur = q.status === 'submitted' ? (pendingReview ? {approver_name: pendingReview.reviewer_name, label: 'بررسی اولیه'} : aps.find(a => a.status === 'pending')) : null;
     let banner;
     if (q.status === 'draft') banner = ['idle', 'این درخواست هنوز ثبت نشده است؛ پس از «ثبت برای تأیید»، مسیر گردش و امضاها در همین‌جا نمایش داده می‌شود.'];
     else if (q.status === 'approved') banner = ['ok', '✔ درخواست تأیید نهایی شد و همهٔ مراحل امضا شده‌اند.'];
@@ -129,21 +130,15 @@
       h('div', 'font-size:12px;color:#55657A;', title),
       h('div', 'height:64px;display:flex;align-items:center;justify-content:center;', sig ? h('img', 'max-width:170px;max-height:60px;', '', {src: sig}) : h('span', 'color:#9AA7B5;font-size:11px;', note || 'در انتظار امضا')),
       h('div', 'font-weight:bold;font-size:13px;', name)]);
-    const aps = q.approvals || [];
-    const rq = aps.find(a => a.order === 0);
-    root.appendChild(h('div', 'margin-top:26px;font-weight:bold;', 'امضای ثبت‌کننده'));
-    root.appendChild(h('div', 'margin-top:6px;display:flex;', box('ثبت‌کننده', q.requester_name, rq ? sigs[rq.id] : '', 'پس از ثبت امضا می‌شود')));
-    const rest = aps.filter(a => a.order !== 0);
-    if (rest.length) {
-      root.appendChild(h('div', 'margin-top:18px;font-weight:bold;', 'امضای تأییدکنندگان'));
-      const grid = h('div', 'margin-top:6px;display:flex;flex-wrap:wrap;gap:12px;');
-      rest.forEach(a => {
-        const tone = a.status === 'approved' ? '#16A34A' : a.status === 'rejected' ? '#B91C1C' : '#C9D2DC';
-        const note = a.status === 'rejected' ? 'رد شد' : a.status === 'cancelled' ? 'لغو شد' : 'در انتظار امضا';
-        grid.appendChild(box(a.label || `مرحلهٔ ${a.order}`, a.approver_name, sigs[a.id], note, tone));
-      });
-      root.appendChild(grid);
-    }
+    const signerRows = q.signatures || [];
+    root.appendChild(h('div', 'margin-top:26px;font-weight:bold;', 'امضاها به ترتیب انجام'));
+    const grid = h('div', 'margin-top:6px;display:flex;flex-wrap:wrap;gap:12px;');
+    signerRows.forEach(row => {
+      const tone = row.status === 'approved' ? '#16A34A' : row.status === 'rejected' ? '#B91C1C' : '#C9D2DC';
+      const note = row.status === 'rejected' ? 'رد شد' : row.status === 'cancelled' ? 'لغو شد' : 'در انتظار امضا';
+      grid.appendChild(box(row.label, row.name, sigs[row.id], note, tone));
+    });
+    root.appendChild(grid);
     if (d.footer_text) root.appendChild(h('div', 'margin-top:24px;border-top:1px solid #C9D2DC;padding-top:8px;font-size:12px;color:#55657A;white-space:pre-wrap;', d.footer_text));
     return {node: root, width: W};
   }
@@ -172,7 +167,7 @@
     const r = await api(`/purchasing/requests/${id}/sheet/`);
     if (!r.ok) { boxEl.textContent = errText(r.data); return; }
     const d = r.data, sigs = {};
-    await Promise.all((q.approvals || []).map(async a => { if (a.signature_url) sigs[a.id] = await toDataUri(a.signature_url); }));
+    await Promise.all((q.signatures || []).map(async row => { if (row.signature_url) sigs[row.id] = await toDataUri(row.signature_url); }));
     const {node, width} = buildSheet(d, q, sigs);
     if (seq !== sheetSeq || !document.getElementById('sheetBox')) return;
     try {
@@ -203,7 +198,9 @@
     const isOwner = q.requester === me.id;
     const editable = ['draft', 'returned'].includes(q.status);
     const pending = (q.approvals || []).find(a => a.status === 'pending');
+    const pendingReview = (q.pre_reviews || []).find(a => a.status === 'pending');
     const myTurn = q.status === 'submitted' && pending && pending.approver === me.id;
+    const myReviewTurn = q.status === 'submitted' && pendingReview && pendingReview.reviewer === me.id;
     const isBuyer = me.approved_role === 'purchaser' && me.hospital === q.hospital;
     const myReferrals = [];
     (q.approvals || []).forEach(a => (a.referrals || []).forEach(r => {
@@ -248,10 +245,31 @@
         <div style="margin-top:10px"><button data-act="answer" data-ref="${r.id}">ثبت نظر</button></div></div>`).join('');
     }
 
+    if (myReviewTurn) {
+      h += `<div class="card"><h2>نوبت بررسی و امضای شماست</h2>
+        <p>پس از امضای شما، درخواست به بررسی‌کنندهٔ بعدی می‌رود.</p>
+        <button data-act="sign-pre-review">بررسی و امضا</button></div>`;
+    }
+
     if (myTurn) {
-      h += `<div class="card"><h2>نوبت شماست</h2>
-        <label>نظر (اختیاری)</label><textarea id="cmt" rows="2"></textarea>
-        <div style="margin-top:10px;display:flex;gap:8px"><button data-act="approve">تأیید و امضا</button></div>
+      const reviewRows = q.pre_reviews || [];
+      h += `<div class="card"><h2>نوبت شماست</h2>`;
+      if (pending.order === 1 && !reviewRows.length) {
+        h += `<h3>ارسال برای بررسی اولیه (اختیاری)</h3>
+          <p class="muted">کاربران عادی همین بیمارستان را جست‌وجو کنید و با افزودن، ترتیب امضای آن‌ها را مشخص کنید.</p>
+          <input id="reviewSearch" placeholder="جست‌وجوی نام یا کد ملی">
+          <div class="row"><select id="reviewCandidate"><option value="">ابتدا جست‌وجو کنید</option></select><button class="ghost" data-act="add-reviewer" type="button">افزودن به ترتیب</button></div>
+          <ol id="reviewSelected"></ol>
+          <button class="ghost" data-act="save-reviewers" type="button">ثبت ترتیب و ارسال برای بررسی</button><hr style="border:0;border-top:1px solid var(--line2);margin:16px 0">`;
+      } else if (pending.order === 1 && reviewRows.length) {
+        h += `<div class="muted">بررسی اولیه: ${reviewRows.map(x => esc(x.reviewer_name)).join(' ← ')}. پس از تکمیل امضاها، تأیید شما فعال می‌شود.</div>`;
+      }
+      if (pending.order === 1 && reviewRows.some(x => x.status === 'pending')) {
+        h += `<div class="muted">تا امضای تمام بررسی‌کنندگان، امکان تأیید شما وجود ندارد.</div>`;
+      } else {
+        h += `<label>نظر (اختیاری)</label><textarea id="cmt" rows="2"></textarea>
+          <div style="margin-top:10px;display:flex;gap:8px"><button data-act="approve">تأیید و امضا</button></div>`;
+      }
         <label>علت رد (فقط برای رد)</label><input id="reason">
         <div style="margin-top:10px"><button class="danger" data-act="reject">رد و برگشت به ثبت‌کننده</button></div>
         <hr style="border:0;border-top:1px solid var(--line2);margin:16px 0">
@@ -259,6 +277,7 @@
         <div class="row"><div><label>کارشناس</label><select id="ex"><option value="">در حال بارگذاری…</option></select></div>
         <div><label>یادداشت</label><input id="exnote"></div></div>
         <div style="margin-top:10px"><button class="ghost" data-act="refer">ارجاع</button></div></div>`;
+      if (pending.order === 1 && !reviewRows.length) initReviewerPicker();
       const ex = await api('/purchasing/my-experts/');
       const sel = document.getElementById('ex');
       if (sel) sel.innerHTML = (ex.data || []).length
@@ -287,6 +306,34 @@
     root.innerHTML = h;
     drawSheet(q);
     loadAttachments(q.id);
+  }
+
+  async function initReviewerPicker() {
+    window.preReviewChosen = [];
+    const search = document.getElementById('reviewSearch');
+    const select = document.getElementById('reviewCandidate');
+    if (!search || !select) return;
+    let timer = null;
+    const loadCandidates = async () => {
+      const r = await api(`/purchasing/requests/${id}/reviewer-candidates/?q=${encodeURIComponent(search.value)}`);
+      if (!r.ok) return;
+      select.innerHTML = '<option value="">انتخاب کاربر</option>' + (r.data || []).map(x =>
+        `<option value="${x.id}" data-chain="${x.in_chain_step || ''}" data-signature="${x.has_signature ? '1' : '0'}">${esc(x.name)}${x.in_chain_step ? ' — عضو مرحله ' + x.in_chain_step : ''}${!x.has_signature ? ' — بدون امضای معتبر' : ''}</option>`
+      ).join('');
+    };
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(loadCandidates, 250); });
+    await loadCandidates();
+  }
+  function drawChosenReviewers() {
+    const list = document.getElementById('reviewSelected');
+    if (!list) return;
+    list.innerHTML = (window.preReviewChosen || []).map((x, i) =>
+      `<li>${esc(x.name)} <button type="button" class="ghost" data-remove-reviewer="${i}">حذف</button></li>`
+    ).join('');
+    list.querySelectorAll('[data-remove-reviewer]').forEach(btn => btn.onclick = () => {
+      window.preReviewChosen.splice(Number(btn.dataset.removeReviewer), 1);
+      drawChosenReviewers();
+    });
   }
 
   async function loadAttachments(reqId) {
@@ -322,6 +369,23 @@
     if (!act) return;
     let r = null;
     if (act === 'submit') r = await api(`/purchasing/requests/${id}/submit/`, {method: 'POST'});
+    if (act === 'add-reviewer') {
+      const sel = document.getElementById('reviewCandidate');
+      const opt = sel && sel.selectedOptions[0];
+      if (!opt || !opt.value) { alert('یک کاربر را انتخاب کنید.'); return; }
+      if (opt.dataset.chain) { alert(`این کاربر در مرحلهٔ ${opt.dataset.chain} گردش اصلی امضا دارد.`); return; }
+      if (opt.dataset.signature !== '1') { alert('این کاربر هنوز امضای معتبر ثبت نکرده است.'); return; }
+      const chosen = window.preReviewChosen || (window.preReviewChosen = []);
+      const uid = Number(opt.value);
+      if (chosen.some(x => x.id === uid)) { alert('این کاربر قبلاً انتخاب شده است.'); return; }
+      chosen.push({id: uid, name: opt.textContent});
+      drawChosenReviewers();
+    }
+    if (act === 'save-reviewers') {
+      const chosen = window.preReviewChosen || [];
+      r = await api(`/purchasing/requests/${id}/select-pre-reviewers/`, {method: 'POST', json: {reviewers: chosen.map(x => x.id)}});
+    }
+    if (act === 'sign-pre-review') r = await api(`/purchasing/requests/${id}/sign-pre-review/`, {method: 'POST'});
     if (act === 'approve') r = await api(`/purchasing/requests/${id}/approve/`, {method: 'POST', json: {comment: document.getElementById('cmt').value}});
     if (act === 'reject') {
       const reason = document.getElementById('reason').value;
