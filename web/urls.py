@@ -1,7 +1,7 @@
 from django.urls import path
 from django.views.generic import TemplateView
 
-from .views import appearance_page, audit_log_page
+from .views import appearance_page, audit_log_page, print_template_page
 
 urlpatterns = [
     path("login/", TemplateView.as_view(template_name="web/login.html")),
@@ -10,7 +10,7 @@ urlpatterns = [
     path("requests/new/", TemplateView.as_view(template_name="web/request_new.html")),
     path("requests/view/", TemplateView.as_view(template_name="web/request_view.html")),
     path("reports/", TemplateView.as_view(template_name="web/reports.html")),
-    path("print-template/", TemplateView.as_view(template_name="web/print_template.html")),
+    path("print-template/", print_template_page),
     path("signature/", TemplateView.as_view(template_name="web/signature.html")),
     path("change-password/", TemplateView.as_view(template_name="web/change_password.html")),
     path("notifications/", TemplateView.as_view(template_name="web/notifications.html")),
