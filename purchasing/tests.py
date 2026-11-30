@@ -85,8 +85,32 @@ class PurchaseTests(TestCase):
         self.client.force_login(outsider)
         self.assertEqual(self.client.get(f"/api/purchasing/requests/{pk}/sheet/").status_code, 404)
 
-    def test_submit_requires_exactly_three_steps(self):
+    def test_submit_rejects_fewer_than_three_steps(self):
         ApprovalChainStep.objects.filter(hospital=self.h, order=3).delete()
+        pk = self._create().data["id"]
+        self.assertEqual(self._submit(pk).status_code, 400)
+
+    def test_submit_accepts_ten_approval_steps(self):
+        for i in range(7):
+            u = User.objects.create_user(
+                national_code=f"51000000{i:02d}", password=PASSWORD, first_name="ت", last_name=str(i),
+                hospital=self.h, approval_status="approved",
+            )
+            self._sign(u)
+            ApprovalChainStep.objects.create(hospital=self.h, order=i + 4, approver=u)
+        pk = self._create().data["id"]
+        response = self._submit(pk)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(PurchaseApproval.objects.filter(request_id=pk, cycle=1).count(), 11)
+
+    def test_submit_rejects_more_than_ten_steps(self):
+        for i in range(8):
+            u = User.objects.create_user(
+                national_code=f"52000000{i:02d}", password=PASSWORD, first_name="ت", last_name=str(i),
+                hospital=self.h, approval_status="approved",
+            )
+            self._sign(u)
+            ApprovalChainStep.objects.create(hospital=self.h, order=i + 4, approver=u)
         pk = self._create().data["id"]
         self.assertEqual(self._submit(pk).status_code, 400)
 
