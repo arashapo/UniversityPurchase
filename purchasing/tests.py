@@ -517,6 +517,15 @@ class ReportTests(TestCase):
         res = self.client.get(f"/api/purchasing/reports/summary/?hospital={self.h2.pk}")
         self.assertEqual(res.status_code, 403)
 
+    def test_summary_uses_current_procurement_status_labels(self):
+        req = PurchaseRequest.objects.get(requester=self.req1)
+        req.procurement_status = "no_budget"
+        req.save(update_fields=["procurement_status"])
+        self.client.force_login(self.gm)
+        response = self.client.get("/api/purchasing/reports/summary/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["by_procurement"]["درخواست بودجه کافی ندارد"], 1)
+
     def test_export_is_excel_file(self):
         self.client.force_login(self.gm)
         res = self.client.get("/api/purchasing/reports/export/")
