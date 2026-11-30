@@ -77,8 +77,10 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
             | reviewer_access
             | Q(approvals__referrals__expert=user, approvals__cycle=F("cycle"))
         )
-        if user.approved_role == "purchaser" and user.hospital_id:
-            visible |= Q(hospital_id=user.hospital_id, status="approved")
+        purchaser_hospital_ids = HospitalRole.objects.filter(
+            user=user, role=HospitalRole.Role.PROCUREMENT_AGENT, is_active=True
+        ).values("hospital_id")
+        visible |= Q(hospital_id__in=purchaser_hospital_ids, status="approved")
         # Detail actions still fetch the object so service-layer rules can return
         # a precise 403; list/retrieve remain restricted to the active step only.
         if self.action in {"approve", "reject", "refer", "procurement", "select_pre_reviewers", "reviewer_candidates"}:
@@ -223,7 +225,9 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
         ser = ProcurementInputSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
-        services.add_procurement_entry(req, request.user, d["kind"], d["text"], d["percent"])
+        services.add_procurement_entry(
+            req, request.user, d["kind"], d["text"], d["percent"], d.get("status", "")
+        )
         return self._respond(req)
 
 class ApprovalChainView(APIView):
@@ -280,8 +284,10 @@ class ApprovalSignatureView(APIView):
             or req.approvals.filter(cycle=req.cycle, referrals__expert=user).exists()
             or (
                 req.status == PurchaseRequest.Status.APPROVED
-                and user.approved_role == "purchaser"
-                and user.hospital_id == req.hospital_id
+                and HospitalRole.objects.filter(
+                    user=user, hospital_id=req.hospital_id,
+                    role=HospitalRole.Role.PROCUREMENT_AGENT, is_active=True,
+                ).exists()
             )
         )
 
