@@ -48,6 +48,7 @@
 
   const fa = (iso) => { try { return new Date(iso).toLocaleString('fa-IR-u-ca-persian', {dateStyle: 'short', timeStyle: 'short'}); } catch (e) { return ''; } };
   const faDate = (iso) => { try { return new Date(iso).toLocaleDateString('fa-IR-u-ca-persian'); } catch (e) { return ''; } };
+  const procurementLabels = {under_review:'درخواست در حال بررسی است',in_progress:'درخواست در حال خریداری است',no_budget:'درخواست بودجه کافی ندارد',purchased:'درخواست خریداری شد',delivered_full:'درخواست خریداری و به انبار تحویل شده است'};
 
   // ---------- ساختار درختی گردش ----------
   function renderTree(q) {
@@ -206,7 +207,7 @@
     const pendingReview = (q.pre_reviews || []).find(a => a.status === 'pending');
     const myTurn = q.status === 'submitted' && pending && pending.approver === me.id;
     const myReviewTurn = q.status === 'submitted' && pendingReview && pendingReview.reviewer === me.id;
-    const isBuyer = me.approved_role === 'purchaser' && me.hospital === q.hospital;
+    const isBuyer = !!me.is_purchaser && me.hospital === q.hospital;
     const myReferrals = [];
     (q.approvals || []).forEach(a => (a.referrals || []).forEach(r => {
       if (r.expert === me.id && r.status === 'pending') myReferrals.push(r);
@@ -284,22 +285,25 @@
         <div style="margin-top:10px"><button class="ghost" data-act="refer">ارجاع</button></div></div>`;
 
     }
-    if (isBuyer && q.status === 'approved' && q.procurement_status !== 'delivered_full') {
+    if (isBuyer && q.status === 'approved') {
       h += `<div class="card"><h2>کارپردازی</h2>
         <div class="row"><div><label>نوع ثبت</label><select id="pkind">
-          <option value="purchase_status">وضعیت خرید</option><option value="supply_status">وضعیت تأمین کالا</option>
-          <option value="progress">میزان پیشرفت</option><option value="delivery_partial">تحویل جزئی</option>
-          <option value="delivery_full">تحویل کامل</option><option value="note">یادداشت</option></select></div>
-        <div><label>درصد (برای پیشرفت)</label><input id="pperc" inputmode="numeric"></div></div>
-        <label>متن</label><input id="ptext">
+          <option value="workflow_status">تغییر وضعیت درخواست</option><option value="progress">میزان پیشرفت</option>
+          <option value="delivery_partial">ثبت تحویل جزئی</option><option value="note">یادداشت کارپردازی</option></select></div>
+        <div><label>وضعیت جدید</label><select id="pstatus">
+          <option value="under_review">درخواست در حال بررسی است</option><option value="in_progress">درخواست در حال خریداری است</option>
+          <option value="no_budget">درخواست بودجه کافی ندارد</option><option value="purchased">درخواست خریداری شد</option>
+          <option value="delivered_full">درخواست خریداری و به انبار تحویل شده است</option></select></div>
+        <div><label>درصد پیشرفت (اختیاری)</label><input id="pperc" inputmode="numeric"></div></div>
+        <label>توضیحات (برای تغییر وضعیت الزامی)</label><textarea id="ptext" rows="2"></textarea>
         <div style="margin-top:10px"><button data-act="proc">ثبت</button></div></div>`;
     }
 
     if ((q.procurement_entries || []).length) {
-      h += `<div class="card"><h2>سوابق کارپردازی</h2><div class="muted" style="margin-bottom:8px">وضعیت فعلی: ${esc(PROC[q.procurement_status] || '')} · پیشرفت: ${q.progress_percent}٪</div>
-        <table><tr><th>نوع</th><th>متن</th><th>ثبت‌کننده</th><th>زمان</th></tr>` +
+      h += `<div class="card"><h2>سوابق کارپردازی</h2><div class="muted" style="margin-bottom:8px">وضعیت فعلی: ${esc(procurementLabels[q.procurement_status] || q.procurement_status || 'ثبت نشده')} · پیشرفت: ${q.progress_percent}٪</div>
+        <table><tr><th>نوع</th><th>وضعیت</th><th>توضیحات</th><th>کارپرداز</th><th>تاریخ</th></tr>` +
         q.procurement_entries.map(e => `<tr><td>${esc(e.kind_label)}${e.percent !== null ? ' (' + e.percent + '٪)' : ''}</td>
-          <td>${esc(e.text)}</td><td>${esc(e.author_name)}</td><td>${esc(e.created_at.slice(0, 16).replace('T', ' '))}</td></tr>`).join('') +
+          <td>${esc(procurementLabels[e.status] || e.status || '—')}</td><td>${esc(e.text)}</td><td>${esc(e.author_name)}</td><td>${esc(fa(e.created_at))}</td></tr>`).join('') +
         `</table></div>`;
     }
     root.innerHTML = h;
@@ -412,6 +416,7 @@
     if (act === 'proc') {
       r = await api(`/purchasing/requests/${id}/procurement/`, {method: 'POST', json: {
         kind: document.getElementById('pkind').value, text: document.getElementById('ptext').value,
+        status: document.getElementById('pstatus')?.value || null,
         percent: document.getElementById('pperc').value === '' ? null : Number(document.getElementById('pperc').value)}});
     }
     if (act === 'delete') {
