@@ -263,13 +263,22 @@ class ApprovalSignatureView(APIView):
             approver_qs.exists() if req.status == PurchaseRequest.Status.APPROVED
             else current_order is not None and approver_qs.filter(order__lte=current_order).exists()
         )
+        current_review_order = (
+            req.pre_reviews.filter(cycle=req.cycle, status=PreApprovalReview.Status.PENDING)
+            .order_by("order").values_list("order", flat=True).first()
+        )
+        reviewer_qs = req.pre_reviews.filter(cycle=req.cycle, reviewer=user)
+        reviewer_can_view = (
+            reviewer_qs.exists() if current_review_order is None
+            else reviewer_qs.filter(order__lte=current_review_order).exists()
+        )
         return (
             is_general_manager(user)
             or req.requester_id == user.id
             or req.hospital_id in managed_hospital_ids(user)
             or approver_can_view
+            or reviewer_can_view
             or req.approvals.filter(cycle=req.cycle, referrals__expert=user).exists()
-            or req.pre_reviews.filter(cycle=req.cycle, reviewer=user).exists()
             or (
                 req.status == PurchaseRequest.Status.APPROVED
                 and user.approved_role == "purchaser"
@@ -301,10 +310,31 @@ class PreReviewSignatureView(APIView):
         req = review.request
         if not review.signature:
             raise Http404
-        allowed = (is_general_manager(request.user) or req.requester_id == request.user.id
+        current_order = req.approvals.filter(
+            cycle=req.cycle, status=PurchaseApproval.Status.PENDING
+        ).order_by("order").values_list("order", flat=True).first()
+        approver_qs = req.approvals.filter(cycle=req.cycle, approver=request.user)
+        approver_can_view = (
+            approver_qs.exists() if req.status == PurchaseRequest.Status.APPROVED
+            else current_order is not None and approver_qs.filter(order__lte=current_order).exists()
+        )
+        current_review_order = req.pre_reviews.filter(
+            cycle=req.cycle, status=PreApprovalReview.Status.PENDING
+        ).order_by("order").values_list("order", flat=True).first()
+        reviewer_qs = req.pre_reviews.filter(cycle=req.cycle, reviewer=request.user)
+        reviewer_can_view = (
+            reviewer_qs.exists() if current_review_order is None
+            else reviewer_qs.filter(order__lte=current_review_order).exists()
+        )
+        allowed = (
+            is_general_manager(request.user) or req.requester_id == request.user.id
             or req.hospital_id in managed_hospital_ids(request.user)
-            or req.pre_reviews.filter(cycle=req.cycle, reviewer=request.user).exists()
-            or req.approvals.filter(cycle=req.cycle, approver=request.user).exists())
+            or approver_can_view or reviewer_can_view
+            or req.approvals.filter(cycle=req.cycle, referrals__expert=request.user).exists()
+            or (req.status == PurchaseRequest.Status.APPROVED
+                and request.user.approved_role == "purchaser"
+                and request.user.hospital_id == req.hospital_id)
+        )
         if not allowed:
             raise Http404
         name = review.signature.name.lower()
