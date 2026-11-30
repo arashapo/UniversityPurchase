@@ -118,6 +118,38 @@ class PurchaseApproval(models.Model):
         ]
 
 
+class PreApprovalReview(models.Model):
+    """بررسی و امضای تخصصیِ متوالی پیش از امضای تأییدکنندهٔ اول."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "در انتظار"
+        APPROVED = "approved", "امضا شد"
+        CANCELLED = "cancelled", "لغو شد"
+
+    request = models.ForeignKey(
+        PurchaseRequest, on_delete=models.CASCADE, related_name="pre_reviews"
+    )
+    cycle = models.PositiveIntegerField()
+    order = models.PositiveSmallIntegerField()
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="pre_approval_reviews"
+    )
+    selected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="selected_pre_reviews"
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    signature = models.FileField(upload_to="pre_review_signatures/", blank=True, default="")
+    signed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["cycle", "order"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["request", "cycle", "order"], name="unique_pre_review_order"
+            ),
+        ]
+
+
 class ExpertReferral(models.Model):
     """ارجاع تخصصی: کارشناس نظر می‌دهد و نظرش به تأییدکنندهٔ ارجاع‌دهنده برمی‌گردد."""
 
