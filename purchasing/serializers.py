@@ -233,5 +233,5 @@ class PurchaseAttachmentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PurchaseAttachment
-        fields = ["id", "original_name", "content_type", "size", "uploaded_by_name", "created_at"]
+        fields = ["id", "original_name", "content_type", "size", "uploaded_by", "uploaded_by_name", "created_at"]
         read_only_fields = fields
