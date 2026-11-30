@@ -24,7 +24,8 @@ from .models import (
 )
 
 TEHRAN = ZoneInfo("Asia/Tehran")
-REQUIRED_CHAIN_STEPS = 3
+MIN_CHAIN_STEPS = 3
+MAX_CHAIN_STEPS = 10
 Status = PurchaseRequest.Status
 ApprovalStatus = PurchaseApproval.Status
 
@@ -98,8 +99,8 @@ def submit_request(req):
     if not req.items.exists():
         raise ValidationError({"items": "حداقل یک قلم لازم است."})
     chain = _chain_for(req.hospital)
-    if len(chain) != REQUIRED_CHAIN_STEPS:
-        raise ValidationError({"detail": f"گردش تأیید این بیمارستان باید دقیقاً {REQUIRED_CHAIN_STEPS} تأییدکننده داشته باشد."})
+    if not MIN_CHAIN_STEPS <= len(chain) <= MAX_CHAIN_STEPS:
+        raise ValidationError({"detail": f"گردش تأیید هر بیمارستان باید بین {MIN_CHAIN_STEPS} تا {MAX_CHAIN_STEPS} تأییدکننده داشته باشد."})
     unavailable = [
         step for step in chain
         if (
@@ -280,8 +281,8 @@ def delete_request(req):
 @transaction.atomic
 def replace_chain(hospital, steps):
     hospital = Hospital.objects.select_for_update().get(pk=hospital.pk)
-    if len(steps) != REQUIRED_CHAIN_STEPS:
-        raise ValidationError({"steps": f"گردش تأیید باید دقیقاً {REQUIRED_CHAIN_STEPS} تأییدکننده داشته باشد."})
+    if not MIN_CHAIN_STEPS <= len(steps) <= MAX_CHAIN_STEPS:
+        raise ValidationError({"steps": f"گردش تأیید باید بین {MIN_CHAIN_STEPS} تا {MAX_CHAIN_STEPS} تأییدکننده داشته باشد."})
     approvers = [s["approver"] for s in steps]
     if len({a.pk for a in approvers}) != len(approvers):
         raise ValidationError({"steps": "یک نفر نمی‌تواند در دو مرحله باشد."})
