@@ -548,8 +548,9 @@ class RequestAttachmentListView(APIView):
 
     def post(self, request, pk):
         req = get_object_or_404(PurchaseRequest, pk=pk)
-        if not can_access_attachments(request.user, req):
-            raise PermissionDenied("دسترسی به ضمائم این درخواست را ندارید.")
+        # کارپرداز فقط مشاهده و دانلود می‌کند؛ بارگذاری برای نقش‌های مجاز قبلی محفوظ است.
+        if not can_access_attachments(request.user, req, allow_procurement_agent=False):
+            raise PermissionDenied("دسترسی به بارگذاری ضمائم این درخواست را ندارید.")
         if req.attachments.count() >= MAX_ATTACHMENTS_PER_REQUEST:
             raise ValidationError({"detail": f"حداکثر {MAX_ATTACHMENTS_PER_REQUEST} فایل برای هر درخواست مجاز است."})
         f = request.FILES.get("file")
