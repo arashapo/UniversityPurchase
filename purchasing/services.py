@@ -208,7 +208,7 @@ def select_pre_reviewers(req, user, reviewer_ids):
         raise ValidationError({"detail": "فهرست بررسی‌کنندگان این درخواست قبلاً ثبت شده است."})
     if len(reviewer_ids) > 10 or len(set(reviewer_ids)) != len(reviewer_ids):
         raise ValidationError({"reviewers": "حداکثر ۱۰ نفر و بدون انتخاب تکراری مجاز است."})
-    chain = {x.approver_id: x.order for x in ApprovalChainStep.objects.filter(hospital=req.hospital)}
+    chain = {x.approver_id: x.order for x in req.approvals.filter(cycle=req.cycle, order__gt=0)}
     selected = list(User.objects.filter(
         pk__in=reviewer_ids, hospital=req.hospital, is_active=True,
         approval_status=User.ApprovalStatus.APPROVED,
