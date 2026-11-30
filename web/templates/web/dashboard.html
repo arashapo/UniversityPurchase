@@ -28,7 +28,7 @@
         <button data-f="all" class="on">همه</button>
         <button data-f="submitted">در انتظار</button>
         <button data-f="returned">برگشتی</button>
-        <button data-f="approved">تکمیل‌شده</button>
+        <button data-f="approved">تأییدشده</button>
       </div>
     </div>
     <div id="list" class="muted">در حال بارگذاری…</div>
@@ -54,16 +54,18 @@
   if (!me) return;
   const fa = (d, opts) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', opts).format(d);
   today.textContent = fa(new Date(), {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
-  hello.textContent = `${me.first_name} ${me.last_name}، ${me.is_general_manager ? 'مدیر کل' : me.is_manager ? 'مدیر محلی' : me.approved_role === 'purchaser' ? 'کارپرداز' : 'کاربر'}`;
+  hello.textContent = `${me.first_name} ${me.last_name}، ${me.is_general_manager ? 'مدیر کل' : me.is_manager ? 'مدیر محلی' : me.is_purchaser ? 'کارپرداز' : 'کاربر'}`;
   if (me.approval_status !== 'approved' && !me.is_general_manager) {
     banner.innerHTML = '<div class="msg err">حساب شما هنوز تأیید نشده است. پس از تأیید مدیر محلی، امکانات فعال می‌شود.</div>';
   }
 
-  const r = await api('/purchasing/requests/');
-  const list_ = r.ok ? (r.data.results || r.data) : [];
+  const r = await apiAll('/purchasing/requests/');
+  const list_ = r.ok ? r.data : [];
   const isMine = x => {
-    const p = (x.approvals || []).find(a => a.status === 'pending');
-    return x.status === 'submitted' && p && p.approver === me.id;
+    if (x.status !== 'submitted') return false;
+    const approval = (x.approvals || []).some(a => a.status === 'pending' && a.approver === me.id);
+    const preReview = (x.pre_reviews || []).some(a => a.status === 'pending' && a.reviewer === me.id);
+    return approval || preReview;
   };
   const mine = list_.filter(isMine);
   const count = s => list_.filter(x => x.status === s).length;
@@ -102,7 +104,8 @@
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
     renderTable(f);
   };
-  renderTable('all');
+  if (!r.ok) list.innerHTML = `<div class="msg err">${esc(errText(r.data))}</div>`;
+  else renderTable('all');
 
   queueList.innerHTML = mine.length
     ? mine.map(x => `<div class="reg-row"><div style="flex:1"><a href="/ui/requests/view/?id=${x.id}">${esc(x.subject)}</a>
