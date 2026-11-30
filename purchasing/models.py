@@ -73,7 +73,7 @@ class HospitalNumberCounter(models.Model):
 
 
 class ApprovalChainStep(models.Model):
-    """گردش تأیید هر بیمارستان؛ مدیر محلی دقیقاً سه تأییدکننده تعریف می‌کند."""
+    """گردش تأیید هر بیمارستان؛ مدیر محلی بین سه تا ده تأییدکننده تعریف می‌کند."""
 
     hospital = models.ForeignKey("organization.Hospital", on_delete=models.PROTECT, related_name="chain_steps")
     order = models.PositiveSmallIntegerField()
