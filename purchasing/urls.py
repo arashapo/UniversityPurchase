@@ -6,6 +6,7 @@ from .views import (
     RequestAttachmentListView,
     ApprovalChainView,
     ApprovalSignatureView,
+    PreReviewSignatureView,
     MyExpertsView,
     MyUnitsView,
     PrintLogoView,
@@ -21,6 +22,7 @@ router.register("requests", PurchaseRequestViewSet, basename="purchase-request")
 urlpatterns = router.urls + [
     path("chains/<int:hospital_id>/", ApprovalChainView.as_view()),
     path("approvals/<int:pk>/signature/", ApprovalSignatureView.as_view()),
+    path("pre-reviews/<int:pk>/signature/", PreReviewSignatureView.as_view()),
     path("print-templates/<int:hospital_id>/", PrintTemplateView.as_view()),
     path("print-templates/<int:hospital_id>/logo/", PrintLogoView.as_view()),
     path("my-units/", MyUnitsView.as_view()),
