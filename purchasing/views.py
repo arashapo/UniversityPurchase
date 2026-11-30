@@ -5,6 +5,7 @@ from django.db.models import F, OuterRef, Q, Subquery
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets
+from rest_framework.permissions import BasePermission
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -439,8 +440,24 @@ def _report_params(request):
     )
 
 
+class IsReportViewer(BasePermission):
+    message = "فقط مدیر محلی، مدیر کل یا کارپرداز بیمارستان به گزارش‌ها دسترسی دارد."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return (
+            is_general_manager(user)
+            or bool(managed_hospital_ids(user))
+            or HospitalRole.objects.filter(
+                user=user,
+                role=HospitalRole.Role.PROCUREMENT_AGENT,
+                is_active=True,
+            ).exists()
+        )
+
+
 class ReportSummaryView(APIView):
-    permission_classes = [IsApprovedActiveUser, IsLocalManagerOrGeneralManager]
+    permission_classes = [IsApprovedActiveUser, IsReportViewer]
 
     def get(self, request):
         hospital_id, date_from, date_to = _report_params(request)
@@ -449,7 +466,7 @@ class ReportSummaryView(APIView):
 
 
 class ReportExportView(APIView):
-    permission_classes = [IsApprovedActiveUser, IsLocalManagerOrGeneralManager]
+    permission_classes = [IsApprovedActiveUser, IsReportViewer]
 
     def get(self, request):
         hospital_id, date_from, date_to = _report_params(request)
