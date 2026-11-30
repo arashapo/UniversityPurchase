@@ -23,10 +23,13 @@ def _excel_safe_text(value):
 
 PROCUREMENT_LABELS = {
     "": "شروع نشده",
-    "purchased": "خریداری شده",
+    "under_review": "درخواست در حال بررسی است",
+    "in_progress": "درخواست در حال خریداری است",
+    "no_budget": "درخواست بودجه کافی ندارد",
+    "purchased": "درخواست خریداری شد",
     "supplied": "تأمین شده",
     "delivered_partial": "تحویل جزئی",
-    "delivered_full": "تحویل کامل",
+    "delivered_full": "درخواست خریداری و به انبار تحویل شده است",
 }
 
 
