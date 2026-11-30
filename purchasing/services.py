@@ -410,6 +410,8 @@ def add_procurement_entry(req, user, kind, text="", percent=None, status=""):
         if status == "delivered_full":
             req.progress_percent = 100
             req.completed_at = timezone.now()
+        else:
+            req.completed_at = None
     if kind in PROCUREMENT_STATUS_BY_KIND:
         req.procurement_status = PROCUREMENT_STATUS_BY_KIND[kind]
     if kind == "delivery_full":
