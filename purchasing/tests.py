@@ -255,7 +255,10 @@ class PrintTests(TestCase):
         HospitalRole.objects.create(user=self.lm, hospital=self.h)
         self.buyer = User.objects.create_user(
             national_code="6000000003", password=PASSWORD, first_name="ک", last_name="پ",
-            hospital=self.h, approval_status="approved", approved_role="purchaser",
+            hospital=self.h, approval_status="approved", approved_role="normal_user",
+        )
+        HospitalRole.objects.create(
+            user=self.buyer, hospital=self.h, role=HospitalRole.Role.PROCUREMENT_AGENT,
         )
         for i in range(3):
             u = User.objects.create_user(
@@ -378,6 +381,25 @@ class ProcurementTests(TestCase):
         self.assertEqual(res.data["progress_percent"], 100)
         self.assertEqual(self._proc(pk, {"kind": "progress", "percent": 60}).status_code, 400)
         self.assertEqual(self._proc(pk, {"kind": "note", "text": "یادداشت"}).status_code, 200)
+
+    def test_workflow_status_can_be_revised_and_is_audited(self):
+        pk = self._approved_request()
+        self.client.force_login(self.buyer)
+        statuses = [
+            ("no_budget", "فعلاً اعتبار کافی نیست"),
+            ("in_progress", "اعتبار تأمین شد و خرید آغاز شد"),
+            ("purchased", "خرید انجام شد"),
+            ("delivered_full", "کالا به انبار تحویل شد"),
+        ]
+        for status, explanation in statuses:
+            response = self._proc(pk, {
+                "kind": "workflow_status", "status": status, "text": explanation,
+            })
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(response.data["procurement_status"], status)
+        entries = response.data["procurement_entries"]
+        self.assertEqual(entries[-1]["status"], "delivered_full")
+        self.assertEqual(entries[-1]["text"], "کالا به انبار تحویل شد")
 
     def test_only_purchaser_of_hospital_can_record(self):
         pk = self._approved_request()
