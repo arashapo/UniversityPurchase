@@ -9,7 +9,7 @@ def ensure_owner_or_gm(user, req):
         raise PermissionDenied("فقط ثبت‌کننده یا مدیر کل می‌تواند این درخواست را تغییر دهد.")
 
 
-def can_access_attachments(user, req):
+def can_access_attachments(user, req, *, allow_procurement_agent=True):
     """ثبت‌کننده، مدیران محدوده، تأییدکنندگان تا نوبت فعلی، کارشناسان همان دور و کارپرداز مجازند."""
     from .models import PreApprovalReview, PurchaseApproval
 
@@ -18,7 +18,8 @@ def can_access_attachments(user, req):
     if req.hospital_id in managed_hospital_ids(user):
         return True
     if (
-        req.status == "approved"
+        allow_procurement_agent
+        and req.status == "approved"
         and user.is_active
         and user.approval_status == "approved"
         and HospitalRole.objects.filter(
