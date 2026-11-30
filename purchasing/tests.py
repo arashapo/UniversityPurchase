@@ -39,7 +39,7 @@ class PurchaseTests(TestCase):
         )
         HospitalRole.objects.create(user=self.lm, hospital=self.h)
         self.approvers = []
-        for i in range(6):
+        for i in range(3):
             u = User.objects.create_user(
                 national_code=f"500000000{i}", password=PASSWORD, first_name="ت", last_name=str(i),
                 hospital=self.h, approval_status="approved",
@@ -85,8 +85,8 @@ class PurchaseTests(TestCase):
         self.client.force_login(outsider)
         self.assertEqual(self.client.get(f"/api/purchasing/requests/{pk}/sheet/").status_code, 404)
 
-    def test_submit_needs_six_steps(self):
-        ApprovalChainStep.objects.filter(hospital=self.h, order=6).delete()
+    def test_submit_requires_exactly_three_steps(self):
+        ApprovalChainStep.objects.filter(hospital=self.h, order=3).delete()
         pk = self._create().data["id"]
         self.assertEqual(self._submit(pk).status_code, 400)
 
@@ -156,7 +156,7 @@ class PurchaseTests(TestCase):
             self.assertEqual(res.status_code, 200, res.data)
         self.assertEqual(PurchaseRequest.objects.get(pk=pk).status, "approved")
         self.assertTrue(PurchaseApproval.objects.filter(request_id=pk, order=0, approver=self.user, status="approved").exists())
-        self.assertEqual(PurchaseApproval.objects.filter(request_id=pk, status="approved").count(), 7)
+        self.assertEqual(PurchaseApproval.objects.filter(request_id=pk, status="approved").count(), 4)
 
     def test_inactive_expert_is_rejected_and_old_referral_expires_after_resubmit(self):
         from .models import ExpertReferral
@@ -205,7 +205,7 @@ class PurchaseTests(TestCase):
         self.assertEqual(req.cycle, 2)
         self.assertEqual(req.approvals.filter(cycle=2, status="pending").order_by("order").first().approver_id,
                          self.approvers[0].pk)
-        self.assertEqual(PurchaseApproval.objects.filter(request_id=pk).count(), 14)
+        self.assertEqual(PurchaseApproval.objects.filter(request_id=pk).count(), 8)
 
 
 
@@ -233,7 +233,7 @@ class PrintTests(TestCase):
             national_code="6000000003", password=PASSWORD, first_name="ک", last_name="پ",
             hospital=self.h, approval_status="approved", approved_role="purchaser",
         )
-        for i in range(6):
+        for i in range(3):
             u = User.objects.create_user(
                 national_code=f"610000000{i}", password=PASSWORD, first_name="ت", last_name=str(i),
                 hospital=self.h, approval_status="approved",
@@ -315,7 +315,7 @@ class ProcurementTests(TestCase):
             hospital=self.h, approval_status="approved", approved_role="purchaser",
         )
         self.approvers = []
-        for i in range(6):
+        for i in range(3):
             u = User.objects.create_user(
                 national_code=f"720000000{i}", password=PASSWORD, first_name="ت", last_name=str(i),
                 hospital=self.h, approval_status="approved",
@@ -402,7 +402,7 @@ class ReportTests(TestCase):
             approval_status="approved",
         )
         HospitalRole.objects.create(user=self.lm1, hospital=self.h1)
-        for i in range(6):
+        for i in range(3):
             u = User.objects.create_user(
                 national_code=f"830000000{i}", password=PASSWORD, first_name="ت", last_name=str(i),
                 hospital=self.h1, approval_status="approved",
@@ -486,7 +486,7 @@ class AttachmentTests(TestCase):
             hospital=self.h, approval_status="approved",
         )
         self.future_approver = None
-        for i in range(6):
+        for i in range(3):
             if i == 0:
                 chain_approver = self.approver
             else:
