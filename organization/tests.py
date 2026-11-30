@@ -170,6 +170,25 @@ class OrgTests(TestCase):
         role = HospitalRole.objects.get(pk=role_id)
         self.assertFalse(role.is_active)
 
+    def test_local_manager_endpoint_does_not_expose_or_revoke_procurement_agents(self):
+        self.member.hospital = self.h1
+        self.member.save(update_fields=["hospital"])
+        self.client.force_authenticate(self.gm)
+        created = self.client.post(
+            "/api/org/purchasers/",
+            {"user": self.member.pk, "hospital": self.h1.pk},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        role_id = created.data["id"]
+        listed = self.client.get("/api/org/local-managers/")
+        self.assertEqual(listed.status_code, 200)
+        self.assertNotIn(role_id, [row["id"] for row in rows(listed)])
+        revoked = self.client.post(f"/api/org/local-managers/{role_id}/revoke/")
+        self.assertEqual(revoked.status_code, 404)
+        role = HospitalRole.objects.get(pk=role_id)
+        self.assertTrue(role.is_active)
+
     def test_general_manager_cannot_assign_user_from_another_hospital_as_purchaser(self):
         self.member.hospital = self.h2
         self.member.save(update_fields=["hospital"])
