@@ -610,6 +610,58 @@ class AttachmentTests(TestCase):
         dl = self.client.get(f"/api/purchasing/attachments/{att_id}/")
         self.assertEqual(dl.status_code, 200)
 
+    def test_active_hospital_procurement_agent_can_view_and_download_only_after_final_approval(self):
+        from .models import PurchaseAttachment
+
+        uploaded = self._upload(self.client)
+        self.assertEqual(uploaded.status_code, 201, uploaded.data)
+        attachment_id = uploaded.data["id"]
+        buyer = User.objects.create_user(
+            national_code="5000000090", password=PASSWORD, first_name="کارپرداز", last_name="بیمارستان",
+            hospital=self.h, approval_status="approved",
+        )
+        role = HospitalRole.objects.create(
+            user=buyer, hospital=self.h, role=HospitalRole.Role.PROCUREMENT_AGENT,
+        )
+        c = APIClient()
+        c.force_authenticate(buyer)
+
+        # تا پیش از آخرین تأیید، کارپرداز نباید به ضمائم دسترسی داشته باشد.
+        self.assertEqual(
+            c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 403
+        )
+        self.assertEqual(c.get(f"/api/purchasing/attachments/{attachment_id}/").status_code, 403)
+
+        # تمام تأییدکنندگان را از مسیر واقعی API عبور می‌دهیم.
+        approvals = list(
+            PurchaseApproval.objects.filter(request_id=self.req["id"], cycle=1).order_by("order")
+        )
+        for approval in approvals:
+            signer = APIClient()
+            signer.force_authenticate(approval.approver)
+            result = signer.post(
+                f"/api/purchasing/requests/{self.req['id']}/approve/", {}, format="json"
+            )
+            self.assertEqual(result.status_code, 200, result.data)
+
+        self.assertEqual(
+            c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200
+        )
+        self.assertEqual(c.get(f"/api/purchasing/attachments/{attachment_id}/").status_code, 200)
+        # کارپرداز اجازه حذف فایل ثبت‌کننده را ندارد.
+        self.assertEqual(c.delete(f"/api/purchasing/attachments/{attachment_id}/").status_code, 403)
+
+        # غیرفعال‌کردن نقش باید بلافاصله دسترسی را قطع کند.
+        role.is_active = False
+        role.save(update_fields=["is_active"])
+        self.assertEqual(
+            c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 403
+        )
+        self.assertEqual(c.get(f"/api/purchasing/attachments/{attachment_id}/").status_code, 403)
+
+        # فایل همچنان متعلق به درخواست اصلی است و حذف نشده است.
+        self.assertTrue(PurchaseAttachment.objects.filter(pk=attachment_id).exists())
+
     def test_outsider_cannot_see_or_upload(self):
         self._upload(self.client)
         c = APIClient()
