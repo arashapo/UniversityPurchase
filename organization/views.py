@@ -152,16 +152,16 @@ class HospitalPurchaserViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     permission_classes = [IsApprovedActiveUser]
 
     def get_queryset(self):
-        hospital_id = _int_param(self.request, "hospital")
-        if not hospital_id:
-            return HospitalRole.objects.none()
-        if not can_manage_hospital(self.request.user, hospital_id):
-            raise PermissionDenied("این بیمارستان در محدوده دسترسی شما نیست.")
-        return HospitalRole.objects.select_related("user", "hospital").filter(
-            hospital_id=hospital_id,
+        qs = HospitalRole.objects.select_related("user", "hospital").filter(
             role=HospitalRole.Role.PROCUREMENT_AGENT,
             is_active=True,
-        ).order_by("user__last_name", "user__first_name")
+        )
+        hospital_id = _int_param(self.request, "hospital")
+        if not hospital_id:
+            return qs if self.action == "revoke" else qs.none()
+        if not can_manage_hospital(self.request.user, hospital_id):
+            raise PermissionDenied("این بیمارستان در محدوده دسترسی شما نیست.")
+        return qs.filter(hospital_id=hospital_id).order_by("user__last_name", "user__first_name")
 
     def create(self, request, *args, **kwargs):
         hospital_id = request.data.get("hospital")
