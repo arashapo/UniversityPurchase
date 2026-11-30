@@ -712,7 +712,8 @@ class PreApprovalReviewTests(TestCase):
             hospital=self.hospital, approval_status="approved", approved_role="normal_user",
         )
         chain_user.signature.save("sig.png", ContentFile(PNG), save=True)
-        ApprovalChainStep.objects.filter(hospital=self.hospital, order=2).update(approver=chain_user)
+        from .models import PurchaseApproval
+        PurchaseApproval.objects.filter(request_id=self.request_id, cycle=1, order=2).update(approver=chain_user)
         self.client.force_authenticate(self.approvers[0])
         response = self.client.post(
             f"/api/purchasing/requests/{self.request_id}/select-pre-reviewers/",
