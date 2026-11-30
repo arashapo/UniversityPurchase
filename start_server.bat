@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "D:\main po\drkhast kharid 01\v2"
+cd /d "D:\main po\drkhast kharid 01\v4"
 
 if not defined DJANGO_SECRET_KEY (
     echo ERROR: DJANGO_SECRET_KEY is not set.
