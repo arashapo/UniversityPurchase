@@ -611,3 +611,112 @@ class AttachmentTests(TestCase):
         for i in range(10):
             self.assertEqual(self._upload(self.client, name=f"f{i}.png").status_code, 201)
         self.assertEqual(self._upload(self.client, name="f11.png").status_code, 400)
+
+
+
+class PreApprovalReviewTests(TestCase):
+    def setUp(self):
+        from .models import PreApprovalReview
+
+        self.hospital = Hospital.objects.create(name="بیمارستان بررسی", code="PRE1")
+        self.unit = OrgUnit.objects.create(hospital=self.hospital, name="واحد", code="PREU1")
+        self.requester = User.objects.create_user(
+            national_code="9100000001", password=PASSWORD, first_name="ثبت", last_name="کننده",
+            hospital=self.hospital, approval_status="approved",
+        )
+        add_membership(user=self.requester, unit=self.unit, is_primary=True)
+        self.requester.signature.save("sig.png", ContentFile(PNG), save=True)
+        self.approvers = []
+        for i in range(3):
+            user = User.objects.create_user(
+                national_code=f"910000000{i + 2}", password=PASSWORD, first_name="تأیید", last_name=str(i + 1),
+                hospital=self.hospital, approval_status="approved",
+            )
+            user.signature.save("sig.png", ContentFile(PNG), save=True)
+            ApprovalChainStep.objects.create(hospital=self.hospital, order=i + 1, approver=user)
+            self.approvers.append(user)
+        self.reviewers = []
+        for i in range(2):
+            user = User.objects.create_user(
+                national_code=f"920000000{i + 1}", password=PASSWORD, first_name="کارشناس", last_name=str(i + 1),
+                hospital=self.hospital, approval_status="approved", approved_role="normal_user",
+            )
+            user.signature.save("sig.png", ContentFile(PNG), save=True)
+            self.reviewers.append(user)
+        self.client = APIClient()
+        self.client.force_authenticate(self.requester)
+        created = self.client.post("/api/purchasing/requests/", {
+            "unit": self.unit.pk, "subject": "درخواست آزمایشی", "description": "",
+            "items": [{"name": "تجهیزات", "quantity": "1", "unit_of_measure": "عدد"}],
+        }, format="json")
+        self.request_id = created.data["id"]
+        submitted = self.client.post(f"/api/purchasing/requests/{self.request_id}/submit/")
+        self.assertEqual(submitted.status_code, 200, submitted.data)
+
+    def test_pre_reviewers_sign_in_selected_order_then_first_approver(self):
+        from .models import PreApprovalReview
+
+        self.client.force_authenticate(self.approvers[0])
+        candidates = self.client.get(
+            f"/api/purchasing/requests/{self.request_id}/reviewer-candidates/"
+        )
+        self.assertEqual(candidates.status_code, 200)
+        selected = self.client.post(
+            f"/api/purchasing/requests/{self.request_id}/select-pre-reviewers/",
+            {"reviewers": [self.reviewers[1].pk, self.reviewers[0].pk]}, format="json",
+        )
+        self.assertEqual(selected.status_code, 200, selected.data)
+        self.assertEqual(
+            list(PreApprovalReview.objects.filter(request_id=self.request_id).values_list("reviewer_id", flat=True)),
+            [self.reviewers[1].pk, self.reviewers[0].pk],
+        )
+        blocked = self.client.post(f"/api/purchasing/requests/{self.request_id}/approve/", {}, format="json")
+        self.assertEqual(blocked.status_code, 400)
+
+        self.client.force_authenticate(self.reviewers[1])
+        self.assertEqual(self.client.get(f"/api/purchasing/requests/{self.request_id}/").status_code, 200)
+        self.assertEqual(self.client.post(
+            f"/api/purchasing/requests/{self.request_id}/sign-pre-review/", {}, format="json"
+        ).status_code, 200)
+
+        self.client.force_authenticate(self.approvers[0])
+        blocked = self.client.post(f"/api/purchasing/requests/{self.request_id}/approve/", {}, format="json")
+        self.assertEqual(blocked.status_code, 400)
+
+        self.client.force_authenticate(self.reviewers[0])
+        self.assertEqual(self.client.post(
+            f"/api/purchasing/requests/{self.request_id}/sign-pre-review/", {}, format="json"
+        ).status_code, 200)
+
+        self.client.force_authenticate(self.approvers[0])
+        approved = self.client.post(
+            f"/api/purchasing/requests/{self.request_id}/approve/", {}, format="json"
+        )
+        self.assertEqual(approved.status_code, 200, approved.data)
+        names = [row["name"] for row in approved.data["signatures"]]
+        self.assertEqual(names[:4], [
+            "ثبت کننده", "کارشناس 2", "کارشناس 1", "تأیید 1",
+        ])
+        printed = self.client.get(
+            f"/api/purchasing/requests/{self.request_id}/print/?copy=store"
+        )
+        self.assertEqual(printed.status_code, 200)
+        html = printed.content.decode()
+        self.assertIn("کارشناس 2", html)
+        self.assertIn("کارشناس 1", html)
+        self.assertNotIn("ساعت امضا", html)
+
+    def test_user_in_main_chain_is_rejected_with_stage_number(self):
+        chain_user = User.objects.create_user(
+            national_code="9300000001", password=PASSWORD, first_name="عضو", last_name="زنجیره",
+            hospital=self.hospital, approval_status="approved", approved_role="normal_user",
+        )
+        chain_user.signature.save("sig.png", ContentFile(PNG), save=True)
+        ApprovalChainStep.objects.filter(hospital=self.hospital, order=2).update(approver=chain_user)
+        self.client.force_authenticate(self.approvers[0])
+        response = self.client.post(
+            f"/api/purchasing/requests/{self.request_id}/select-pre-reviewers/",
+            {"reviewers": [chain_user.pk]}, format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("مرحلهٔ 2", str(response.data))
