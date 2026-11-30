@@ -101,6 +101,7 @@ class MeView(APIView):
 
     def get(self, request):
         data = UserSerializer(request.user).data
+        data["is_superuser"] = bool(request.user.is_superuser)
         data["is_general_manager"] = is_general_manager(request.user)
         data["is_manager"] = data["is_general_manager"] or bool(managed_hospital_ids(request.user))
         data["is_purchaser"] = HospitalRole.objects.filter(
