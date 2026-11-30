@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from organization.models import Hospital, OrgUnit, UnitMembership
+from organization.models import Hospital, HospitalRole, OrgUnit, UnitMembership
 from organization.scope import is_general_manager
 from accounts.models import User
 from notifications.services import notify
@@ -377,24 +377,39 @@ PROCUREMENT_STATUS_BY_KIND = {
 def can_procure(user, req):
     if is_general_manager(user):
         return True
-    return user.approved_role == "purchaser" and user.hospital_id == req.hospital_id
+    return (
+        user.is_active
+        and user.approval_status == User.ApprovalStatus.APPROVED
+        and HospitalRole.objects.filter(
+            user=user, hospital_id=req.hospital_id,
+            role=HospitalRole.Role.PROCUREMENT_AGENT, is_active=True,
+        ).exists()
+    )
 
 
 @transaction.atomic
-def add_procurement_entry(req, user, kind, text="", percent=None):
+def add_procurement_entry(req, user, kind, text="", percent=None, status=""):
     req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
     if req.status != Status.APPROVED:
         raise ValidationError({"detail": "این درخواست هنوز تأیید نهایی نشده است."})
     if not can_procure(user, req):
         raise PermissionDenied("فقط کارپرداز همین بیمارستان می‌تواند این بخش را ثبت کند.")
-    if req.procurement_status == "delivered_full" and kind != "note":
-        raise ValidationError({"detail": "تحویل این درخواست کامل شده است؛ فقط یادداشت می‌توان ثبت کرد."})
+    if req.procurement_status == "delivered_full" and kind not in ("note", "workflow_status"):
+        raise ValidationError({"detail": "تحویل این درخواست کامل شده است؛ فقط یادداشت یا اصلاح وضعیت مجاز است."})
     if kind == "progress":
         if percent is None:
             raise ValidationError({"percent": "درصد پیشرفت را وارد کنید."})
         req.progress_percent = percent
     if kind == "note" and not (text or "").strip():
         raise ValidationError({"text": "متن یادداشت الزامی است."})
+    if kind == "workflow_status":
+        allowed_statuses = {"under_review", "in_progress", "no_budget", "purchased", "delivered_full"}
+        if status not in allowed_statuses:
+            raise ValidationError({"status": "وضعیت انتخاب‌شده معتبر نیست."})
+        req.procurement_status = status
+        if status == "delivered_full":
+            req.progress_percent = 100
+            req.completed_at = timezone.now()
     if kind in PROCUREMENT_STATUS_BY_KIND:
         req.procurement_status = PROCUREMENT_STATUS_BY_KIND[kind]
     if kind == "delivery_full":
@@ -402,6 +417,7 @@ def add_procurement_entry(req, user, kind, text="", percent=None):
         req.completed_at = timezone.now()
     entry = ProcurementEntry.objects.create(
         request=req, author=user, kind=kind, text=text or "",
+        status=status if kind == "workflow_status" else (req.procurement_status if kind in PROCUREMENT_STATUS_BY_KIND else ""),
         percent=percent if kind == "progress" else None,
     )
     req.save(update_fields=["procurement_status", "progress_percent", "completed_at", "updated_at"])
