@@ -403,6 +403,11 @@ class ProcurementTests(TestCase):
         entries = response.data["procurement_entries"]
         self.assertEqual(entries[-1]["status"], "delivered_full")
         self.assertEqual(entries[-1]["text"], "کالا به انبار تحویل شد")
+        self.client.force_login(self.user)
+        requester_view = self.client.get(f"/api/purchasing/requests/{pk}/")
+        self.assertEqual(requester_view.status_code, 200)
+        self.assertEqual(requester_view.data["procurement_status"], "delivered_full")
+        self.assertEqual(requester_view.data["procurement_entries"][-1]["author_name"], "خ ر")
 
     def test_only_purchaser_of_hospital_can_record(self):
         pk = self._approved_request()
