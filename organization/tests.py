@@ -143,3 +143,45 @@ class OrgTests(TestCase):
         self.assertEqual(res.status_code, 204)
         primary.refresh_from_db()
         self.assertFalse(primary.is_active)
+
+
+    def test_purchaser_role_is_hospital_scoped_and_independent(self):
+        self.member.hospital = self.h1
+        self.member.save(update_fields=["hospital"])
+        self.client.force_authenticate(self.lm)
+        response = self.client.get(f"/api/org/purchasers/?hospital={self.h1.pk}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(rows(response), [])
+
+        response = self.client.post(
+            "/api/org/purchasers/",
+            {"user": self.member.pk, "hospital": self.h1.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        role_id = response.data["id"]
+        self.assertEqual(response.data["role"], HospitalRole.Role.PROCUREMENT_AGENT)
+        self.assertEqual(self.member.approved_role, "")
+
+        response = self.client.get(f"/api/org/purchasers/?hospital={self.h2.pk}")
+        self.assertEqual(response.status_code, 403)
+        response = self.client.post(f"/api/org/purchasers/{role_id}/revoke/")
+        self.assertEqual(response.status_code, 204)
+        role = HospitalRole.objects.get(pk=role_id)
+        self.assertFalse(role.is_active)
+
+    def test_general_manager_cannot_assign_user_from_another_hospital_as_purchaser(self):
+        self.member.hospital = self.h2
+        self.member.save(update_fields=["hospital"])
+        self.client.force_authenticate(self.gm)
+        response = self.client.post(
+            "/api/org/purchasers/",
+            {"user": self.member.pk, "hospital": self.h1.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(
+            HospitalRole.objects.filter(
+                user=self.member, role=HospitalRole.Role.PROCUREMENT_AGENT, is_active=True
+            ).exists()
+        )
