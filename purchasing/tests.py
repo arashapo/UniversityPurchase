@@ -5,6 +5,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from accounts.models import User
+from notifications.models import Notification
 from organization.models import Hospital, HospitalRole, OrgUnit
 from organization.services import add_membership
 
@@ -371,6 +372,41 @@ class ProcurementTests(TestCase):
 
     def _proc(self, pk, body):
         return self.client.post(f"/api/purchasing/requests/{pk}/procurement/", body, format="json")
+
+    def test_final_approval_notifies_all_active_hospital_procurement_agents(self):
+        second_buyer = User.objects.create_user(
+            national_code="7000000003", password=PASSWORD, first_name="کارپرداز", last_name="دوم",
+            hospital=self.h, approval_status="approved", approved_role="normal_user",
+        )
+        HospitalRole.objects.create(
+            user=second_buyer, hospital=self.h, role=HospitalRole.Role.PROCUREMENT_AGENT,
+        )
+        inactive_buyer = User.objects.create_user(
+            national_code="7000000004", password=PASSWORD, first_name="کارپرداز", last_name="غیرفعال",
+            hospital=self.h, approval_status="approved", is_active=False,
+        )
+        HospitalRole.objects.create(
+            user=inactive_buyer, hospital=self.h, role=HospitalRole.Role.PROCUREMENT_AGENT,
+        )
+        other_hospital = Hospital.objects.create(name="بیمارستان دیگر", code="PR2")
+        other_buyer = User.objects.create_user(
+            national_code="7000000005", password=PASSWORD, first_name="کارپرداز", last_name="دیگر",
+            hospital=other_hospital, approval_status="approved", approved_role="normal_user",
+        )
+        HospitalRole.objects.create(
+            user=other_buyer, hospital=other_hospital, role=HospitalRole.Role.PROCUREMENT_AGENT,
+        )
+
+        pk = self._approved_request()
+        expected_text = f"درخواست «کاغذ» برای کارپردازی آماده است."
+        self.assertEqual(
+            Notification.objects.filter(recipient=self.buyer, message=expected_text).count(), 1
+        )
+        self.assertEqual(
+            Notification.objects.filter(recipient=second_buyer, message=expected_text).count(), 1
+        )
+        self.assertFalse(Notification.objects.filter(recipient=inactive_buyer, message=expected_text).exists())
+        self.assertFalse(Notification.objects.filter(recipient=other_buyer, message=expected_text).exists())
 
     def test_full_procurement_cycle(self):
         pk = self._approved_request()
