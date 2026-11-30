@@ -280,15 +280,15 @@ class PrintTests(TestCase):
         self.assertEqual(self.client.post(f"/api/purchasing/requests/{pk}/submit/").status_code, 200)
         return pk
 
-    def test_only_general_manager_can_edit_any_hospital_template(self):
+    def test_hospital_roles_can_edit_only_their_hospital_template(self):
         self.client.force_login(self.lm)
         self.assertEqual(self.client.put(
-            f"/api/purchasing/print-templates/{self.h.pk}/", {"hospital_name": "x"}, format="json"
-        ).status_code, 403)
+            f"/api/purchasing/print-templates/{self.h.pk}/", {"hospital_name": "قالب مدیر محلی"}, format="json"
+        ).status_code, 200)
         self.client.force_login(self.buyer)
         self.assertEqual(self.client.put(
-            f"/api/purchasing/print-templates/{self.h.pk}/", {"hospital_name": "x"}, format="json"
-        ).status_code, 403)
+            f"/api/purchasing/print-templates/{self.h.pk}/", {"hospital_name": "قالب کارپرداز"}, format="json"
+        ).status_code, 200)
         self.client.force_login(self.gm)
         self.assertEqual(self.client.put(
             f"/api/purchasing/print-templates/{self.h.pk}/",
