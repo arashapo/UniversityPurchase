@@ -1,0 +1,93 @@
+{% extends "web/base.html" %}
+{% block nav %}monitoring{% endblock %}
+{% block title %}پایش سلامت سامانه{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:16px">
+  <div>
+    <h1>پایش سلامت سامانه</h1>
+    <div class="muted">نمای کلی سرور، شبکه، پایگاه داده و فعالیت سامانه</div>
+  </div>
+  <button id="refresh" type="button">به‌روزرسانی</button>
+</div>
+<div id="monitorStatus" class="msg">در حال دریافت اطلاعات…</div>
+<div class="grid" id="monitorCards"></div>
+<div class="grid">
+  <section class="card">
+    <h2>سرور و منابع</h2>
+    <div id="serverInfo" class="muted">در حال بارگذاری…</div>
+  </section>
+  <section class="card">
+    <h2>شبکه</h2>
+    <div id="networkInfo" class="muted">در حال بارگذاری…</div>
+  </section>
+  <section class="card">
+    <h2>پایگاه داده</h2>
+    <div id="databaseInfo" class="muted">در حال بارگذاری…</div>
+  </section>
+  <section class="card">
+    <h2>کاربران و درخواست‌ها</h2>
+    <div id="workflowInfo" class="muted">در حال بارگذاری…</div>
+  </section>
+  <section class="card">
+    <h2>فضای ذخیره‌سازی و امنیت</h2>
+    <div id="storageInfo" class="muted">در حال بارگذاری…</div>
+  </section>
+</div>
+<div class="muted small" id="updatedAt"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const me = await requireLogin();
+  if (!me) return;
+  if (!me.is_superuser) { location.href = '/ui/'; return; }
+
+  const $ = id => document.getElementById(id);
+  const bytes = value => {
+    if (value === null || value === undefined) return 'نامشخص';
+    const units = ['بایت', 'کیلوبایت', 'مگابایت', 'گیگابایت', 'ترابایت'];
+    let n = Number(value), i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return (i ? n.toFixed(1) : Math.round(n)) + ' ' + units[i];
+  };
+  const duration = seconds => {
+    if (seconds === null || seconds === undefined) return 'نامشخص';
+    const d = Math.floor(seconds / 86400), h = Math.floor(seconds % 86400 / 3600), m = Math.floor(seconds % 3600 / 60);
+    return (d ? d + ' روز و ' : '') + h + ' ساعت و ' + m + ' دقیقه';
+  };
+  const card = (name, value, note) => `<div class="card"><div class="muted">${name}</div><div class="stat">${value}</div><div class="muted small">${note || ''}</div></div>`;
+  const line = (name, value) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line2)"><span class="muted">${name}</span><b>${value}</b></div>`;
+  async function load() {
+    $('monitorStatus').textContent = 'در حال دریافت اطلاعات…';
+    const r = await api('/monitoring/');
+    if (!r.ok) {
+      $('monitorStatus').className = 'msg err';
+      $('monitorStatus').textContent = r.status === 403 ? 'شما اجازه مشاهده این بخش را ندارید.' : 'دریافت اطلاعات پایش انجام نشد؛ اتصال سرور را بررسی کنید.';
+      return;
+    }
+    const d = r.data, s = d.server, n = d.network, db = d.database, u = d.users, q = d.requests;
+    $('monitorStatus').className = d.overall_status === 'healthy' ? 'msg ok' : 'msg err';
+    $('monitorStatus').textContent = d.overall_status === 'healthy' ? 'وضعیت کلی سامانه: سالم' : 'هشدار: ارتباط پایگاه داده برقرار نیست.';
+    $('monitorCards').innerHTML = [
+      card('مصرف پردازنده', s.cpu_percent + '٪', 'نمونه لحظه‌ای بدون مکث'),
+      card('مصرف حافظه سیستم', s.memory_percent + '٪', bytes(s.memory_used_bytes) + ' از ' + bytes(s.memory_total_bytes)),
+      card('کاربران آنلاین تقریبی', u.online_5m ?? '—', 'فعالیت در ۵ دقیقه اخیر'),
+      card('کل کاربران', u.total ?? '—', 'حساب‌های ثبت‌شده'),
+      card('کل درخواست‌ها', q.total ?? '—', 'تمام وضعیت‌ها'),
+      card('فضای آزاد دیسک', bytes(s.disk_free_bytes), 'از ' + bytes(s.disk_total_bytes))
+    ].join('');
+    $('serverInfo').innerHTML = line('نام میزبان', s.hostname) + line('حافظه مصرفی برنامه', bytes(s.process_memory_bytes)) + line('مدت فعالیت این پردازه', duration(s.process_uptime_seconds)) + line('زمان پاسخ این صفحه', d.response_time_ms + ' میلی‌ثانیه');
+    $('networkInfo').innerHTML = line('کارت‌های شبکه فعال', n.interfaces_up + ' از ' + n.interfaces_total) + line('داده ارسال‌شده از زمان روشن‌شدن', bytes(n.bytes_sent)) + line('داده دریافت‌شده از زمان روشن‌شدن', bytes(n.bytes_received));
+    $('databaseInfo').innerHTML = line('وضعیت اتصال', db.connected ? 'متصل' : 'قطع') + line('زمان پاسخ پایگاه داده', db.latency_ms === null ? '—' : db.latency_ms + ' میلی‌ثانیه') + line('حجم پایگاه داده', bytes(db.size_bytes));
+    const statusNames = {draft:'پیش‌نویس', submitted:'در گردش تأیید', returned:'برگشتی', approved:'تأییدشده'};
+    const statusRows = Object.entries(q.by_status || {}).map(([k,v]) => line(statusNames[k] || k, v)).join('');
+    $('workflowInfo').innerHTML = line('کاربران فعال', u.active ?? '—') + line('درخواست‌ها', q.total ?? '—') + statusRows;
+    $('storageInfo').innerHTML = line('حجم فایل‌های ضمیمه ثبت‌شده', bytes(d.storage.attachments_bytes)) + line('تلاش ناموفق ورود در ۲۴ ساعت', d.activity.failed_logins_24h ?? '—') + line('فضای آزاد دیسک', bytes(s.disk_free_bytes));
+    $('updatedAt').textContent = 'آخرین محاسبه: ' + new Date(d.generated_at).toLocaleString('fa-IR') + ' · داده‌ها هر ۳۰ ثانیه cache می‌شوند.';
+  }
+  $('refresh').addEventListener('click', load);
+  await load();
+  setInterval(load, 60000);
+})();
+</script>
+{% endblock %}
