@@ -339,7 +339,10 @@ class ProcurementTests(TestCase):
         self.user.signature.save("sig.png", ContentFile(PNG), save=True)
         self.buyer = User.objects.create_user(
             national_code="7000000002", password=PASSWORD, first_name="خ", last_name="ر",
-            hospital=self.h, approval_status="approved", approved_role="purchaser",
+            hospital=self.h, approval_status="approved", approved_role="normal_user",
+        )
+        HospitalRole.objects.create(
+            user=self.buyer, hospital=self.h, role=HospitalRole.Role.PROCUREMENT_AGENT,
         )
         self.approvers = []
         for i in range(3):
