@@ -631,10 +631,11 @@ class AttachmentTests(TestCase):
             c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 403
         )
         self.assertEqual(c.get(f"/api/purchasing/attachments/{attachment_id}/").status_code, 403)
+        self.assertEqual(self._upload(c).status_code, 403)
 
         # تمام تأییدکنندگان را از مسیر واقعی API عبور می‌دهیم.
         approvals = list(
-            PurchaseApproval.objects.filter(request_id=self.req["id"], cycle=1).order_by("order")
+            PurchaseApproval.objects.filter(request_id=self.req["id"], cycle=1, order__gt=0).order_by("order")
         )
         for approval in approvals:
             signer = APIClient()
@@ -648,6 +649,7 @@ class AttachmentTests(TestCase):
             c.get(f"/api/purchasing/requests/{self.req['id']}/attachments/").status_code, 200
         )
         self.assertEqual(c.get(f"/api/purchasing/attachments/{attachment_id}/").status_code, 200)
+        self.assertEqual(self._upload(c).status_code, 403)
         # کارپرداز اجازه حذف فایل ثبت‌کننده را ندارد.
         self.assertEqual(c.delete(f"/api/purchasing/attachments/{attachment_id}/").status_code, 403)
 
