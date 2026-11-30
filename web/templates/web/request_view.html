@@ -270,7 +270,7 @@
         h += `<label>نظر (اختیاری)</label><textarea id="cmt" rows="2"></textarea>
           <div style="margin-top:10px;display:flex;gap:8px"><button data-act="approve">تأیید و امضا</button></div>`;
       }
-        <label>علت رد (فقط برای رد)</label><input id="reason">
+      h += `<label>علت رد (فقط برای رد)</label><input id="reason">
         <div style="margin-top:10px"><button class="danger" data-act="reject">رد و برگشت به ثبت‌کننده</button></div>
         <hr style="border:0;border-top:1px solid var(--line2);margin:16px 0">
         <h2>ارجاع به کارشناس</h2>
@@ -284,7 +284,6 @@
         ? (ex.data || []).map(x => `<option value="${x.id}">${esc(x.name)} (${esc(x.unit)})</option>`).join('')
         : '<option value="">کارشناسی در زیرمجموعهٔ شما نیست</option>';
     }
-
     if (isBuyer && q.status === 'approved' && q.procurement_status !== 'delivered_full') {
       h += `<div class="card"><h2>کارپردازی</h2>
         <div class="row"><div><label>نوع ثبت</label><select id="pkind">
