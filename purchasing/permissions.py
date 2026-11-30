@@ -1,5 +1,6 @@
 from rest_framework.exceptions import PermissionDenied
 
+from organization.models import HospitalRole
 from organization.scope import is_general_manager, managed_hospital_ids
 
 
@@ -16,7 +17,17 @@ def can_access_attachments(user, req):
         return True
     if req.hospital_id in managed_hospital_ids(user):
         return True
-    if req.status == "approved" and user.approved_role == "purchaser" and user.hospital_id == req.hospital_id:
+    if (
+        req.status == "approved"
+        and user.is_active
+        and user.approval_status == "approved"
+        and HospitalRole.objects.filter(
+            user=user,
+            hospital_id=req.hospital_id,
+            role=HospitalRole.Role.PROCUREMENT_AGENT,
+            is_active=True,
+        ).exists()
+    ):
         return True
     current_order = (
         PurchaseApproval.objects.filter(
