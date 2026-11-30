@@ -189,7 +189,14 @@ def approve_step(req, user, comment=""):
         req.status = Status.APPROVED
         req.save(update_fields=["status", "updated_at"])
         notify(req.requester, f"درخواست «{req.subject}» تأیید نهایی شد.", link)
-        for buyer in User.objects.filter(hospital=req.hospital, approved_role="purchaser", approval_status="approved", is_active=True):
+        purchaser_ids = HospitalRole.objects.filter(
+            hospital=req.hospital,
+            role=HospitalRole.Role.PROCUREMENT_AGENT,
+            is_active=True,
+            user__is_active=True,
+            user__approval_status=User.ApprovalStatus.APPROVED,
+        ).values_list("user_id", flat=True).distinct()
+        for buyer in User.objects.filter(pk__in=purchaser_ids):
             notify(buyer, f"درخواست «{req.subject}» برای کارپردازی آماده است.", link)
     else:
         nxt = _current_approval(req)
