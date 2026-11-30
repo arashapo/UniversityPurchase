@@ -22,8 +22,14 @@
 (async () => {
   const me = await requireLogin();
   if (!me) return;
-  if (!me.is_general_manager) { location.href = '/ui/'; return; }
-  const hr = await apiAll('/org/hospitals/');
+  if (!me.is_general_manager && !me.is_manager && !me.is_purchaser) { location.href = '/ui/'; return; }
+  let hr;
+  if (me.is_general_manager || me.is_manager) {
+    hr = await apiAll('/org/hospitals/');
+  } else {
+    const org = await api('/accounts/public-org/');
+    hr = {ok: org.ok, data: org.ok ? org.data.hospitals.filter(x => String(x.id) === String(me.hospital)) : []};
+  }
   if (!hr.ok || !hr.data.length) { msg(m, 'فهرست بیمارستان‌ها در دسترس نیست.', false); return; }
   hospital.innerHTML = hr.data.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
   const h = {get value(){ return hospital.value; }};
