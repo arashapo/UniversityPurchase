@@ -166,3 +166,55 @@ class PrintTemplatePageAccessTests(TestCase):
         self.assertEqual(client.get("/ui/print-template/").status_code, 200)
         client.force_login(self.gm)
         self.assertEqual(client.get("/ui/print-template/").status_code, 200)
+
+
+
+class SystemMonitoringAccessTests(TestCase):
+    def setUp(self):
+        from accounts.models import User
+        self.superuser = User.objects.create_user(
+            national_code="7000000001", password="Strong-pass-123",
+            first_name="مدیر", last_name="اصلی", is_superuser=True,
+            is_staff=True, is_active=True, approval_status="approved",
+        )
+        self.flag_only_manager = User.objects.create_user(
+            national_code="7000000002", password="Strong-pass-123",
+            first_name="مدیر", last_name="دارای پرچم", is_general_manager=True,
+            is_active=True, approval_status="approved",
+        )
+        self.normal_user = User.objects.create_user(
+            national_code="7000000003", password="Strong-pass-123",
+            first_name="کاربر", last_name="عادی", is_active=True,
+            approval_status="approved",
+        )
+
+    def test_monitoring_page_is_superuser_only(self):
+        client = Client()
+        self.assertEqual(client.get("/ui/admin/monitoring/").status_code, 302)
+        client.force_login(self.flag_only_manager)
+        self.assertEqual(client.get("/ui/admin/monitoring/").status_code, 302)
+        client.force_login(self.normal_user)
+        self.assertEqual(client.get("/ui/admin/monitoring/").status_code, 302)
+        client.force_login(self.superuser)
+        self.assertEqual(client.get("/ui/admin/monitoring/").status_code, 200)
+
+    def test_monitoring_api_is_superuser_only_and_returns_lightweight_snapshot(self):
+        from django.core.cache import cache
+        from rest_framework.test import APIClient
+
+        cache.delete("system_monitor_snapshot_v1")
+        api = APIClient()
+        self.assertEqual(api.get("/api/monitoring/").status_code, 403)
+        api.force_authenticate(self.flag_only_manager)
+        self.assertEqual(api.get("/api/monitoring/").status_code, 403)
+        api.force_authenticate(self.normal_user)
+        self.assertEqual(api.get("/api/monitoring/").status_code, 403)
+        api.force_authenticate(self.superuser)
+        response = api.get("/api/monitoring/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("server", response.data)
+        self.assertIn("network", response.data)
+        self.assertIn("database", response.data)
+        self.assertIn("users", response.data)
+        self.assertIn("requests", response.data)
+        self.assertIn("storage", response.data)
