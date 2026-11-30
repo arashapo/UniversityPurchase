@@ -337,8 +337,10 @@ class PreReviewSignatureView(APIView):
             or approver_can_view or reviewer_can_view
             or req.approvals.filter(cycle=req.cycle, referrals__expert=request.user).exists()
             or (req.status == PurchaseRequest.Status.APPROVED
-                and request.user.approved_role == "purchaser"
-                and request.user.hospital_id == req.hospital_id)
+                and HospitalRole.objects.filter(
+                    user=request.user, hospital_id=req.hospital_id,
+                    role=HospitalRole.Role.PROCUREMENT_AGENT, is_active=True,
+                ).exists())
         )
         if not allowed:
             raise Http404
