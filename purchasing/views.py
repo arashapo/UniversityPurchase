@@ -374,9 +374,11 @@ def _ensure_print_template_access(user, hospital):
     raise PermissionDenied("فقط کارپرداز همان بیمارستان، مدیر محلی یا مدیر کل به قالب چاپ دسترسی دارد.")
 
 
-def _template_for(request, hospital_id):
+def _template_for(request, hospital_id, *, for_edit=False):
     hospital = get_object_or_404(Hospital, pk=hospital_id, is_active=True)
     _ensure_print_template_access(request.user, hospital)
+    if for_edit and not is_general_manager(request.user):
+        raise PermissionDenied("فقط مدیر کل می‌تواند قالب چاپ بیمارستان را ویرایش کند.")
     tpl, _ = PrintTemplate.objects.get_or_create(hospital=hospital)
     return tpl
 
@@ -388,7 +390,7 @@ class PrintTemplateView(APIView):
         return Response(PrintTemplateSerializer(_template_for(request, hospital_id)).data)
 
     def put(self, request, hospital_id):
-        tpl = _template_for(request, hospital_id)
+        tpl = _template_for(request, hospital_id, for_edit=True)
         ser = PrintTemplateSerializer(tpl, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
         ser.save()
@@ -400,7 +402,7 @@ class PrintLogoView(APIView):
     parser_classes = [MultiPartParser]
 
     def post(self, request, hospital_id):
-        tpl = _template_for(request, hospital_id)
+        tpl = _template_for(request, hospital_id, for_edit=True)
         f = request.FILES.get("logo")
         if f is None:
             raise ValidationError({"logo": "فایل لوگو را انتخاب کنید."})
