@@ -275,7 +275,8 @@ def reject_step(req, user, reason):
     appr.save()
     req.approvals.filter(cycle=req.cycle, status=ApprovalStatus.PENDING).update(
         status=ApprovalStatus.CANCELLED
-    )    req.pre_reviews.filter(cycle=req.cycle, status=PreApprovalReview.Status.PENDING).update(
+    )
+    req.pre_reviews.filter(cycle=req.cycle, status=PreApprovalReview.Status.PENDING).update(
         status=PreApprovalReview.Status.CANCELLED
     )
     req.status = Status.RETURNED
