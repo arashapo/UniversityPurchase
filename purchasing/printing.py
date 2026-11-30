@@ -4,7 +4,7 @@ from html import escape
 from zoneinfo import ZoneInfo
 
 from .jalali import gregorian_to_jalali
-from .models import PrintTemplate
+from .models import PreApprovalReview, PrintTemplate
 
 TEHRAN = ZoneInfo("Asia/Tehran")
 _MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
@@ -62,13 +62,29 @@ def render_request_html(req, copy):
         f"<td>{escape(it.unit_of_measure)}</td><td>{escape(it.description)}</td></tr>"
         for i, it in enumerate(req.items.all(), start=1)
     )
+    signer_rows = []
+    for a in req.approvals.filter(cycle=req.cycle).select_related("approver"):
+        signer_rows.append({
+            "signed_at": a.signed_at, "phase": 2, "order": a.order,
+            "label": "ثبت‌کننده" if a.order == 0 else (a.label or f"مرحلهٔ {a.order}"),
+            "name": f"{a.approver.first_name} {a.approver.last_name}",
+            "signature": a.signature, "status": a.status,
+        })
+    for r in req.pre_reviews.filter(cycle=req.cycle).select_related("reviewer"):
+        signer_rows.append({
+            "signed_at": r.signed_at, "phase": 1, "order": r.order,
+            "label": f"بررسی اولیه {r.order}",
+            "name": f"{r.reviewer.first_name} {r.reviewer.last_name}",
+            "signature": r.signature, "status": r.status,
+        })
+    signer_rows.sort(key=lambda x: (0, x["signed_at"].isoformat()) if x["signed_at"] else (1, x["phase"], x["order"]))
     sigs = "".join(
         '<div class="sig">'
-        f'<div class="role">{escape(a.label)}</div>'
-        + (f'<img src="{_file_data_uri(a.signature)}">' if a.signature else "")
-        + f'<div class="name">{escape(a.approver.first_name)} {escape(a.approver.last_name)}</div>'
+        f'<div class="role">{escape(row["label"])}</div>'
+        + (f'<img src="{_file_data_uri(row["signature"])}">' if row["signature"] else '<div class="unsigned">در انتظار امضا</div>')
+        + f'<div class="name">{escape(row["name"])}</div>'
         + "</div>"
-        for a in req.approvals.filter(cycle=req.cycle).select_related("approver")
+        for row in signer_rows
     )
     logo = snap.get("logo", "")
     logo_img = f'<img class="logo" src="{logo}">' if logo else ""
@@ -95,11 +111,11 @@ table{{width:100%;border-collapse:collapse;margin-top:16px;border:1.5px solid #0
 th{{background:#E6F2F0;color:#085A51}}
 td,th{{border:1px solid #9AA7B5;padding:6px 8px;text-align:center;vertical-align:middle}}
 .sigtitle{{margin-top:26px;font-weight:700;color:#085A51}}
-.sigs{{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:10px}}
+.sigs{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}}
 .sig{{border:1px solid #9AA7B5;border-radius:10px;padding:8px;text-align:center;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;page-break-inside:avoid;break-inside:avoid}}
 .sig .role{{font-size:12px;color:#55657A}}
 .sig img{{max-width:100%;max-height:60px}}
-.sig .name{{font-weight:700}}
+.sig .name{{font-weight:700}} .unsigned{{font-size:11px;color:#8A94A3}}
 .foot{{margin-top:26px;border-top:1px solid #C9D2DC;padding-top:8px;font-size:12px;color:#55657A}}
 @media print{{body{{padding:0}} .page{{min-height:0}} .inner{{min-height:0}}}}
 </style></head><body>
