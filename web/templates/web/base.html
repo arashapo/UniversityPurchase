@@ -81,6 +81,7 @@ img.sig{max-height:50px}
     <a class="adm" href="/ui/admin/org/" data-nav="org">ساختار سازمانی</a>
     <a class="gm" style="display:none" href="/ui/admin/appearance/" data-nav="appearance">تغییرات صفحه</a>
     <a class="gm" style="display:none" href="/ui/admin/audit/" data-nav="audit">گزارش فعالیت‌ها</a>
+    <a class="superadmin" style="display:none" href="/ui/admin/monitoring/" data-nav="monitoring">پایش سلامت سامانه</a>
     <a href="/ui/notifications/" data-nav="notifications">اعلان‌ها <span id="unread" class="badge b-red" style="margin-inline-start:6px"></span></a>
     <a href="/ui/signature/" data-nav="signature">امضای من</a>
     <a href="#" id="logout">خروج</a>
@@ -170,6 +171,7 @@ async function requireLogin() {
     document.querySelectorAll('.gm').forEach(el => el.style.display = '');
     startOnlineCount();
   }
+  if (r.data.is_superuser) document.querySelectorAll('.superadmin').forEach(el => el.style.display = '');
   if (r.data.is_general_manager || r.data.is_manager || r.data.is_purchaser) document.querySelectorAll('.prt').forEach(el => el.style.display = '');
   return r.data;
 }
