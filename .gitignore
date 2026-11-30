@@ -14,6 +14,7 @@ backup_before_cleanup_*.dump
 backups/
 stage-backup/
 media/
+/test_media/
 
 build/
 dist/
