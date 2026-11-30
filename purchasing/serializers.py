@@ -66,7 +66,7 @@ class ProcurementEntrySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ProcurementEntry
-        fields = ["id", "kind", "kind_label", "author_name", "text", "percent", "created_at"]
+        fields = ["id", "kind", "kind_label", "author_name", "text", "status", "percent", "created_at"]
 
     def get_author_name(self, obj):
         return _full_name(obj.author)
@@ -76,9 +76,22 @@ class ProcurementEntrySerializer(serializers.ModelSerializer):
 
 
 class ProcurementInputSerializer(serializers.Serializer):
+    STATUSES = (
+        ("under_review", "درخواست در حال بررسی است"),
+        ("in_progress", "درخواست در حال خریداری است"),
+        ("no_budget", "درخواست بودجه کافی ندارد"),
+        ("purchased", "درخواست خریداری شد"),
+        ("delivered_full", "درخواست خریداری و به انبار تحویل شده است"),
+    )
     kind = serializers.ChoiceField(choices=ProcurementEntry.Kind.choices)
+    status = serializers.ChoiceField(choices=STATUSES, required=False)
     text = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
     percent = serializers.IntegerField(min_value=0, max_value=100, required=False, allow_null=True, default=None)
+
+    def validate(self, attrs):
+        if attrs["kind"] == ProcurementEntry.Kind.WORKFLOW_STATUS and not attrs.get("status"):
+            raise serializers.ValidationError({"status": "وضعیت جدید را انتخاب کنید."})
+        return attrs
 
 
 class PurchaseRequestSerializer(serializers.ModelSerializer):
