@@ -90,13 +90,14 @@ class PurchaseRequestSerializer(serializers.ModelSerializer):
     approvals = serializers.SerializerMethodField()
     procurement_entries = serializers.SerializerMethodField()
     pre_reviews = serializers.SerializerMethodField()
+    signatures = serializers.SerializerMethodField()
 
     class Meta:
         model = PurchaseRequest
         fields = [
             "id", "number", "hospital_name", "hospital", "unit", "unit_name", "requester", "requester_name", "subject",
             "description", "status", "cycle", "submitted_at", "items", "approvals",
-            "procurement_status", "progress_percent", "completed_at", "procurement_entries", "pre_reviews", "created_at",
+            "procurement_status", "progress_percent", "completed_at", "procurement_entries", "pre_reviews", "signatures", "created_at",
         ]
         read_only_fields = ["id", "number", "status", "cycle", "submitted_at", "created_at", "hospital", "requester"]
 
@@ -118,6 +119,30 @@ class PurchaseRequestSerializer(serializers.ModelSerializer):
             "status": r.status,
             "signature_url": f"/api/purchasing/pre-reviews/{r.pk}/signature/" if r.signature else None,
         } for r in obj.pre_reviews.filter(cycle=obj.cycle).select_related("reviewer")]
+
+    def get_signatures(self, obj):
+        rows = []
+        for a in obj.approvals.filter(cycle=obj.cycle).select_related("approver"):
+            rows.append({
+                "id": f"a-{a.pk}", "signature_url": f"/api/purchasing/approvals/{a.pk}/signature/" if a.signature else None,
+                "name": _full_name(a.approver),
+                "label": "ثبت‌کننده" if a.order == 0 else (a.label or f"مرحلهٔ {a.order}"),
+                "status": a.status, "signed_at": a.signed_at,
+                "phase": 2, "order": a.order,
+            })
+        for r in obj.pre_reviews.filter(cycle=obj.cycle).select_related("reviewer"):
+            rows.append({
+                "id": f"r-{r.pk}", "signature_url": f"/api/purchasing/pre-reviews/{r.pk}/signature/" if r.signature else None,
+                "name": _full_name(r.reviewer), "label": f"بررسی اولیه {r.order}",
+                "status": r.status, "signed_at": r.signed_at,
+                "phase": 1, "order": r.order,
+            })
+        rows.sort(key=lambda x: (0, x["signed_at"].isoformat()) if x["signed_at"] else (1, x["phase"], x["order"]))
+        for row in rows:
+            row.pop("signed_at", None)
+            row.pop("phase", None)
+            row.pop("order", None)
+        return rows
 
     def validate_unit(self, unit):
         user = self.context["request"].user
