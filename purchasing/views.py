@@ -10,6 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import User
 from accounts.permissions import IsApprovedActiveUser, IsLocalManagerOrGeneralManager
 from organization.models import Hospital, UnitMembership
 from organization.permissions import IsGeneralManager
@@ -21,6 +22,7 @@ from .models import (
     ExpertReferral,
     PrintTemplate,
     PurchaseApproval,
+    PreApprovalReview,
     PurchaseAttachment,
     PurchaseRequest,
 )
@@ -36,6 +38,7 @@ from .serializers import (
     PurchaseRequestSerializer,
     ReferInputSerializer,
     RejectInputSerializer,
+    PreReviewSelectionSerializer,
 )
 
 
@@ -58,18 +61,31 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
             Q(approvals__approver=user, approvals__cycle=F("cycle"))
             & (Q(status=PurchaseRequest.Status.APPROVED) | Q(approvals__order__lte=first_pending_order))
         )
+        first_pending_review_order = Subquery(
+            PreApprovalReview.objects.filter(
+                request_id=OuterRef("pk"), cycle=OuterRef("cycle"),
+                status=PreApprovalReview.Status.PENDING,
+            ).order_by("order").values("order")[:1]
+        )
+        reviewer_access = (
+            Q(pre_reviews__reviewer=user, pre_reviews__cycle=F("cycle"))
+            & Q(pre_reviews__order__lte=first_pending_review_order)
+        )
         visible = (
             Q(requester=user)
             | Q(hospital_id__in=managed_hospital_ids(user))
             | approver_access
+            | reviewer_access
             | Q(approvals__referrals__expert=user, approvals__cycle=F("cycle"))
         )
         if user.approved_role == "purchaser" and user.hospital_id:
             visible |= Q(hospital_id=user.hospital_id, status="approved")
         # Detail actions still fetch the object so service-layer rules can return
         # a precise 403; list/retrieve remain restricted to the active step only.
-        if self.action in {"approve", "reject", "refer", "procurement"}:
+        if self.action in {"approve", "reject", "refer", "procurement", "select_pre_reviewers", "reviewer_candidates"}:
             visible |= Q(approvals__approver=user, approvals__cycle=F("cycle"))
+        if self.action == "sign_pre_review":
+            visible |= Q(pre_reviews__reviewer=user, pre_reviews__cycle=F("cycle"))
         if self.action == "answer_referral":
             visible |= Q(approvals__referrals__expert=user)
         return qs.filter(visible).distinct().order_by("-created_at")
@@ -129,6 +145,33 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
         log_action(request.user, "request_approve", f"{req.number or req.pk} / {req.subject}", request)
         return self._respond(req)
 
+    @action(detail=True, methods=["get"], url_path="reviewer-candidates")
+    def reviewer_candidates(self, request, pk=None):
+        req = self.get_object()
+        services._ensure_current_approver(req, request.user)
+        if not req.approvals.filter(cycle=req.cycle, order=1, approver=request.user).exists():
+            raise PermissionDenied("فقط تأییدکنندهٔ اول می‌تواند بررسی‌کننده انتخاب کند.")
+        q = (request.query_params.get("q") or "").strip()
+        users = User.objects.filter(hospital=req.hospital, is_active=True, approval_status="approved", approved_role="normal_user").order_by("last_name", "first_name")
+        if q:
+            users = users.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(national_code__icontains=q))
+        chain = {x.approver_id: x.order for x in ApprovalChainStep.objects.filter(hospital=req.hospital)}
+        already = set(req.pre_reviews.filter(cycle=req.cycle).values_list("reviewer_id", flat=True))
+        return Response([{"id": u.pk, "name": f"{u.first_name} {u.last_name}", "in_chain_step": chain.get(u.pk), "already_selected": u.pk in already, "has_signature": u.has_valid_signature()} for u in users[:100]])
+
+    @action(detail=True, methods=["post"], url_path="select-pre-reviewers")
+    def select_pre_reviewers(self, request, pk=None):
+        req = self.get_object()
+        ser = PreReviewSelectionSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        services.select_pre_reviewers(req, request.user, ser.validated_data["reviewers"])
+        return self._respond(req)
+
+    @action(detail=True, methods=["post"], url_path="sign-pre-review")
+    def sign_pre_review(self, request, pk=None):
+        req = self.get_object()
+        services.sign_pre_review(req, request.user)
+        return self._respond(req)
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
         req = self.get_object()
@@ -226,6 +269,7 @@ class ApprovalSignatureView(APIView):
             or req.hospital_id in managed_hospital_ids(user)
             or approver_can_view
             or req.approvals.filter(cycle=req.cycle, referrals__expert=user).exists()
+            or req.pre_reviews.filter(cycle=req.cycle, reviewer=user).exists()
             or (
                 req.status == PurchaseRequest.Status.APPROVED
                 and user.approved_role == "purchaser"
@@ -248,6 +292,30 @@ class ApprovalSignatureView(APIView):
             # مسیر در دیتابیس ثبت شده ولی فایل روی دیسک نیست؛ ۵۰۰ ایجاد نمی‌شود.
             raise Http404
 
+
+class PreReviewSignatureView(APIView):
+    permission_classes = [IsApprovedActiveUser]
+
+    def get(self, request, pk):
+        review = get_object_or_404(PreApprovalReview.objects.select_related("request"), pk=pk)
+        req = review.request
+        if not review.signature:
+            raise Http404
+        allowed = (is_general_manager(request.user) or req.requester_id == request.user.id
+            or req.hospital_id in managed_hospital_ids(request.user)
+            or req.pre_reviews.filter(cycle=req.cycle, reviewer=request.user, order__lte=review.order).exists()
+            or req.approvals.filter(cycle=req.cycle, approver=request.user).exists())
+        if not allowed:
+            raise Http404
+        name = review.signature.name.lower()
+        content_type = "image/jpeg" if name.endswith((".jpg", ".jpeg")) else "image/png"
+        try:
+            response = FileResponse(review.signature.open("rb"), content_type=content_type)
+            response["Cache-Control"] = "no-store"
+            response["X-Content-Type-Options"] = "nosniff"
+            return response
+        except OSError:
+            raise Http404
 
 
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
