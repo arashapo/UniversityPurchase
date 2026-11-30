@@ -18,6 +18,7 @@ from .models import (
     ExpertReferral,
     HospitalNumberCounter,
     PurchaseApproval,
+    PreApprovalReview,
     ProcurementEntry,
     PurchaseItem,
     PurchaseRequest,
@@ -164,6 +165,8 @@ def _ensure_current_approver(req, user):
 def approve_step(req, user, comment=""):
     req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
     appr = _ensure_current_approver(req, user)
+    if appr.order == 1 and req.pre_reviews.filter(cycle=req.cycle, status=PreApprovalReview.Status.PENDING).exists():
+        raise ValidationError({"detail": "ابتدا باید همهٔ بررسی‌کنندگان انتخاب‌شده به‌ترتیب امضا کنند."})
     if not user.has_valid_signature():
         raise ValidationError({"detail": "فایل امضای شما در سامانه پیدا نشد. لطفاً برای ادامه کار، امضای خود را مجدداً ثبت کنید."})
     user.signature.open("rb")
@@ -192,6 +195,70 @@ def approve_step(req, user, comment=""):
         nxt = _current_approval(req)
         if nxt is not None:
             notify(nxt.approver, f"درخواست «{req.subject}» منتظر تأیید شماست.", link)
+    return req
+
+
+@transaction.atomic
+def select_pre_reviewers(req, user, reviewer_ids):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
+    appr = _ensure_current_approver(req, user)
+    if appr.order != 1:
+        raise PermissionDenied("فقط تأییدکنندهٔ اول می‌تواند بررسی‌کنندهٔ اولیه انتخاب کند.")
+    if req.pre_reviews.filter(cycle=req.cycle).exists():
+        raise ValidationError({"detail": "فهرست بررسی‌کنندگان این درخواست قبلاً ثبت شده است."})
+    if len(reviewer_ids) > 10 or len(set(reviewer_ids)) != len(reviewer_ids):
+        raise ValidationError({"reviewers": "حداکثر ۱۰ نفر و بدون انتخاب تکراری مجاز است."})
+    chain = {x.approver_id: x.order for x in ApprovalChainStep.objects.filter(hospital=req.hospital)}
+    selected = list(User.objects.filter(
+        pk__in=reviewer_ids, hospital=req.hospital, is_active=True,
+        approval_status=User.ApprovalStatus.APPROVED,
+        approved_role=User.RequestedRole.NORMAL_USER,
+    ))
+    by_id = {u.pk: u for u in selected}
+    for uid in reviewer_ids:
+        if uid in chain:
+            raise ValidationError({"reviewers": f"{by_id.get(uid).first_name if uid in by_id else 'این کاربر'} در مرحلهٔ {chain[uid]} گردش اصلی امضا دارد و نمی‌تواند بررسی‌کننده باشد."})
+        if uid not in by_id:
+            raise ValidationError({"reviewers": "همهٔ افراد باید کاربر عادیِ فعال و تأییدشدهٔ همین بیمارستان باشند."})
+        if not by_id[uid].has_valid_signature():
+            raise ValidationError({"reviewers": f"{by_id[uid].first_name} {by_id[uid].last_name} هنوز امضای معتبر ثبت نکرده است."})
+    for order, uid in enumerate(reviewer_ids, start=1):
+        review = PreApprovalReview.objects.create(
+            request=req, cycle=req.cycle, order=order,
+            reviewer=by_id[uid], selected_by=user,
+        )
+    if reviewer_ids:
+        first = PreApprovalReview.objects.filter(request=req, cycle=req.cycle, order=1).select_related("reviewer").first()
+        notify(first.reviewer, f"درخواست «{req.subject}» برای بررسی و امضای شما ارسال شد.", f"/ui/requests/view/?id={req.pk}")
+    return req
+
+
+@transaction.atomic
+def sign_pre_review(req, user):
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
+    if req.status != Status.SUBMITTED:
+        raise ValidationError({"detail": "این درخواست در مرحلهٔ بررسی نیست."})
+    review = req.pre_reviews.filter(cycle=req.cycle, status=PreApprovalReview.Status.PENDING).order_by("order").first()
+    if review is None or review.reviewer_id != user.id:
+        raise PermissionDenied("نوبت بررسی این درخواست با شما نیست.")
+    if not user.has_valid_signature():
+        raise ValidationError({"detail": "برای امضا ابتدا فایل امضای معتبر خود را در سامانه ثبت کنید."})
+    user.signature.open("rb")
+    data = user.signature.read()
+    user.signature.close()
+    ext = os.path.splitext(user.signature.name)[1] or ".png"
+    review.signature.save(f"{req.pk}-{req.cycle}-pre-{review.order}{ext}", ContentFile(data), save=False)
+    review.status = PreApprovalReview.Status.APPROVED
+    review.signed_at = timezone.now()
+    review.save(update_fields=["signature", "status", "signed_at"])
+    nxt = req.pre_reviews.filter(cycle=req.cycle, status=PreApprovalReview.Status.PENDING).order_by("order").select_related("reviewer").first()
+    link = f"/ui/requests/view/?id={req.pk}"
+    if nxt:
+        notify(nxt.reviewer, f"درخواست «{req.subject}» برای بررسی و امضای شما ارسال شد.", link)
+    else:
+        first = req.approvals.filter(cycle=req.cycle, order=1).select_related("approver").first()
+        if first:
+            notify(first.approver, f"همهٔ بررسی‌کنندگان درخواست «{req.subject}» امضا کردند؛ اکنون نوبت تأیید شماست.", link)
     return req
 
 
