@@ -152,12 +152,12 @@ class PurchaseRequestViewSet(viewsets.ModelViewSet):
         if not req.approvals.filter(cycle=req.cycle, order=1, approver=request.user).exists():
             raise PermissionDenied("فقط تأییدکنندهٔ اول می‌تواند بررسی‌کننده انتخاب کند.")
         q = (request.query_params.get("q") or "").strip()
-        users = User.objects.filter(hospital=req.hospital, is_active=True, approval_status="approved", approved_role="normal_user").order_by("last_name", "first_name")
+        users = User.objects.filter(hospital=req.hospital, is_active=True, approval_status="approved").order_by("last_name", "first_name")
         if q:
             users = users.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(national_code__icontains=q))
         chain = {x.approver_id: x.order for x in ApprovalChainStep.objects.filter(hospital=req.hospital)}
         already = set(req.pre_reviews.filter(cycle=req.cycle).values_list("reviewer_id", flat=True))
-        return Response([{"id": u.pk, "name": f"{u.first_name} {u.last_name}", "in_chain_step": chain.get(u.pk), "already_selected": u.pk in already, "has_signature": u.has_valid_signature()} for u in users[:100]])
+        return Response([{"id": u.pk, "name": f"{u.first_name} {u.last_name}", "in_chain_step": chain.get(u.pk), "already_selected": u.pk in already, "has_signature": u.has_valid_signature(), "is_normal_user": u.approved_role == "normal_user"} for u in users[:100]])
 
     @action(detail=True, methods=["post"], url_path="select-pre-reviewers")
     def select_pre_reviewers(self, request, pk=None):
