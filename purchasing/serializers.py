@@ -8,6 +8,7 @@ from .models import (
     PrintTemplate,
     ProcurementEntry,
     PurchaseApproval,
+    PreApprovalReview,
     PurchaseItem,
     PurchaseRequest,
 )
@@ -88,13 +89,14 @@ class PurchaseRequestSerializer(serializers.ModelSerializer):
     requester_name = serializers.SerializerMethodField()
     approvals = serializers.SerializerMethodField()
     procurement_entries = serializers.SerializerMethodField()
+    pre_reviews = serializers.SerializerMethodField()
 
     class Meta:
         model = PurchaseRequest
         fields = [
             "id", "number", "hospital_name", "hospital", "unit", "unit_name", "requester", "requester_name", "subject",
             "description", "status", "cycle", "submitted_at", "items", "approvals",
-            "procurement_status", "progress_percent", "completed_at", "procurement_entries", "created_at",
+            "procurement_status", "progress_percent", "completed_at", "procurement_entries", "pre_reviews", "created_at",
         ]
         read_only_fields = ["id", "number", "status", "cycle", "submitted_at", "created_at", "hospital", "requester"]
 
@@ -107,6 +109,15 @@ class PurchaseRequestSerializer(serializers.ModelSerializer):
 
     def get_procurement_entries(self, obj):
         return ProcurementEntrySerializer(obj.procurement_entries.select_related("author"), many=True).data
+
+    def get_pre_reviews(self, obj):
+        return [{
+            "id": r.id, "cycle": r.cycle, "order": r.order,
+            "reviewer": r.reviewer_id,
+            "reviewer_name": _full_name(r.reviewer),
+            "status": r.status,
+            "signature_url": f"/api/purchasing/pre-reviews/{r.pk}/signature/" if r.signature else None,
+        } for r in obj.pre_reviews.filter(cycle=obj.cycle).select_related("reviewer")]
 
     def validate_unit(self, unit):
         user = self.context["request"].user
@@ -131,6 +142,12 @@ class ReferInputSerializer(serializers.Serializer):
 class AnswerReferralInputSerializer(serializers.Serializer):
     referral = serializers.IntegerField()
     opinion = serializers.CharField(max_length=2000)
+
+
+class PreReviewSelectionSerializer(serializers.Serializer):
+    reviewers = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), allow_empty=True, max_length=10
+    )
 
 
 class ChainStepInputSerializer(serializers.Serializer):
