@@ -53,10 +53,18 @@ def build_queryset(user, hospital_id=None, date_from=None, date_to=None):
     if is_general_manager(user):
         ids = [hospital_id] if hospital_id else None
     else:
-        managed = managed_hospital_ids(user)
-        if hospital_id and hospital_id not in managed:
+        from organization.models import HospitalRole
+
+        managed = set(managed_hospital_ids(user))
+        purchaser_hospitals = set(HospitalRole.objects.filter(
+            user=user,
+            role=HospitalRole.Role.PROCUREMENT_AGENT,
+            is_active=True,
+        ).values_list("hospital_id", flat=True))
+        permitted_hospitals = managed | purchaser_hospitals
+        if hospital_id and hospital_id not in permitted_hospitals:
             raise PermissionDenied("این بیمارستان در محدوده دسترسی شما نیست.")
-        ids = [hospital_id] if hospital_id else managed
+        ids = [hospital_id] if hospital_id else sorted(permitted_hospitals)
     qs = PurchaseRequest.objects.exclude(status="draft").select_related("hospital", "unit", "requester")
     if ids is not None:
         qs = qs.filter(hospital_id__in=ids)
