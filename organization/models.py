@@ -69,6 +69,7 @@ class UnitMembership(TimeStampedModel):
 class HospitalRole(TimeStampedModel):
     class Role(models.TextChoices):
         LOCAL_MANAGER = "local_manager", "مدیر محلی"
+        PROCUREMENT_AGENT = "procurement_agent", "کارپرداز"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="hospital_roles"
