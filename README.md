@@ -28,7 +28,7 @@ $env:DJANGO_DEBUG = "1"
 
 python manage.py migrate
 python manage.py check
-./run_full_check.ps1
+.\run_full_check.ps1
 python manage.py runserver
 ```
 
