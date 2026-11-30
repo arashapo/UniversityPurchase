@@ -51,5 +51,5 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 50,
     "DEFAULT_THROTTLE_RATES": {"password_recovery": "3/hour", "login_captcha": "30/hour"},
 }
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = BASE_DIR / "test_media"
 MEDIA_URL = "/media/"
