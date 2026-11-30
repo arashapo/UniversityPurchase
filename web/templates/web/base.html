@@ -170,7 +170,7 @@ async function requireLogin() {
     document.querySelectorAll('.gm').forEach(el => el.style.display = '');
     startOnlineCount();
   }
-  if (r.data.is_general_manager) document.querySelectorAll('.prt').forEach(el => el.style.display = '');
+  if (r.data.is_general_manager || r.data.is_manager || r.data.is_purchaser) document.querySelectorAll('.prt').forEach(el => el.style.display = '');
   return r.data;
 }
 document.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === '{% block nav %}{% endblock %}') a.classList.add('active'); });
