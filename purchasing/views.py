@@ -303,7 +303,7 @@ class PreReviewSignatureView(APIView):
             raise Http404
         allowed = (is_general_manager(request.user) or req.requester_id == request.user.id
             or req.hospital_id in managed_hospital_ids(request.user)
-            or req.pre_reviews.filter(cycle=req.cycle, reviewer=request.user, order__lte=review.order).exists()
+            or req.pre_reviews.filter(cycle=req.cycle, reviewer=request.user).exists()
             or req.approvals.filter(cycle=req.cycle, approver=request.user).exists())
         if not allowed:
             raise Http404
