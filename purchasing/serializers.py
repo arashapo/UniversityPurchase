@@ -89,8 +89,11 @@ class ProcurementInputSerializer(serializers.Serializer):
     percent = serializers.IntegerField(min_value=0, max_value=100, required=False, allow_null=True, default=None)
 
     def validate(self, attrs):
-        if attrs["kind"] == ProcurementEntry.Kind.WORKFLOW_STATUS and not attrs.get("status"):
-            raise serializers.ValidationError({"status": "وضعیت جدید را انتخاب کنید."})
+        if attrs["kind"] == ProcurementEntry.Kind.WORKFLOW_STATUS:
+            if not attrs.get("status"):
+                raise serializers.ValidationError({"status": "وضعیت جدید را انتخاب کنید."})
+            if not attrs.get("text", "").strip():
+                raise serializers.ValidationError({"text": "توضیحات تغییر وضعیت الزامی است."})
         return attrs
 
 
