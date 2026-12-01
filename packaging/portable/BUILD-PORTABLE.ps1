@@ -21,6 +21,12 @@ try {
         throw "Portable executable was not created: $PortableDir"
     }
 
+    $Font = Get-ChildItem $PortableDir -Filter "Vazirmatn-Variable.woff2" -Recurse -File |
+        Select-Object -First 1
+    if (-not $Font) {
+        throw "The bundled Persian font is missing from the Portable output."
+    }
+
     Copy-Item (Join-Path $PSScriptRoot "Start-Portable.bat") $PortableDir -Force
     Copy-Item (Join-Path $PSScriptRoot "PORTABLE-README.txt") $PortableDir -Force
 
