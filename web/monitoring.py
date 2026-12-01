@@ -1,5 +1,6 @@
 """پایش سبک سامانه؛ داده‌ها حداکثر هر ۳۰ ثانیه یک‌بار محاسبه و cache می‌شوند."""
 import os
+import logging
 import socket
 import time
 from pathlib import Path
@@ -16,6 +17,9 @@ from rest_framework.views import APIView
 
 from accounts.models import AuditLog, User
 from purchasing.models import PurchaseAttachment, PurchaseRequest
+
+
+logger = logging.getLogger(__name__)
 
 
 class IsSuperuserOnly(BasePermission):
@@ -93,7 +97,8 @@ def _build_snapshot():
             action="login_failed", created_at__gte=now - timezone.timedelta(hours=24)
         ).count()
     except Exception:
-        # جزئیات فنی اتصال یا SQL به مرورگر ارسال نمی‌شود.
+        # جزئیات فنی فقط در گزارش سرور ثبت می‌شود، نه در پاسخ مرورگر.
+        logger.exception("System monitoring database snapshot failed")
         database["connected"] = False
 
     process = psutil.Process(os.getpid())
