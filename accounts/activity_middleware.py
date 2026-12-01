@@ -1,5 +1,9 @@
 """ثبت آخرین زمان فعالیت هر کاربر، برای شمارش کاربران آنلاین (فقط برای مدیر کل قابل مشاهده)."""
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class TrackLastSeenMiddleware:
     def __init__(self, get_response):
@@ -12,5 +16,5 @@ class TrackLastSeenMiddleware:
             try:
                 user.touch_last_seen()
             except Exception:
-                pass
+                logger.exception("Failed to update last_seen for authenticated user_id=%s", user.pk)
         return response
