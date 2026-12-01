@@ -1,0 +1,136 @@
+{% extends "web/base.html" %}
+{% block nav %}backups{% endblock %}
+{% block title %}پشتیبان‌گیری و بازیابی{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:16px">
+  <div>
+    <h1>پشتیبان‌گیری و بازیابی</h1>
+    <div class="muted">مدیریت نسخه‌های پشتیبان پایگاه داده و فایل‌های پیوست</div>
+  </div>
+  <button id="refresh" class="ghost" type="button">به‌روزرسانی فهرست</button>
+</div>
+
+<div class="msg" style="background:var(--accent-soft);color:var(--ink)">
+  بازیابی، اطلاعات فعلی سامانه و فایل‌های پیوست را با نسخه انتخاب‌شده جایگزین می‌کند.
+  هنگام بازیابی، دسترسی سایر کاربران موقتاً متوقف می‌شود.
+</div>
+
+<section class="card">
+  <h2>تهیه پشتیبان جدید</h2>
+  <p class="muted">یک نسخه رمزگذاری‌شده از پایگاه داده و فایل‌های پیوست تهیه می‌شود.</p>
+  <button id="createBackup" type="button">تهیه پشتیبان اکنون</button>
+</section>
+
+<section class="card">
+  <h2>بارگذاری فایل پشتیبان</h2>
+  <p class="muted">فقط فایل معتبر سامانه با پسوند .upbk پذیرفته می‌شود. فایل پس از بارگذاری از نظر رمزگذاری و تعلق به پایگاه داده بررسی می‌شود.</p>
+  <form id="uploadForm">
+    <label for="backupFile">انتخاب فایل پشتیبان</label>
+    <input id="backupFile" name="backup_file" type="file" accept=".upbk" required>
+    <div style="margin-top:12px"><button type="submit">بارگذاری و بررسی فایل</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="row" style="justify-content:space-between;align-items:center">
+    <h2>نسخه‌های موجود</h2>
+    <span id="backupCount" class="muted small"></span>
+  </div>
+  <div id="backupStatus" class="msg">در حال دریافت فهرست…</div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>نام فایل</th><th>محل</th><th>حجم</th><th>تاریخ فایل</th><th>عملیات</th></tr></thead>
+      <tbody id="backupRows"><tr><td colspan="5" class="muted">در حال بارگذاری…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const me = await requireLogin();
+  if (!me) return;
+  if (!me.is_superuser) { location.href = '/ui/'; return; }
+
+  const $ = id => document.getElementById(id);
+  const bytes = value => {
+    let n = Number(value || 0), i = 0;
+    const units = ['بایت', 'کیلوبایت', 'مگابایت', 'گیگابایت', 'ترابایت'];
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return (i ? n.toFixed(1) : Math.round(n)) + ' ' + units[i];
+  };
+  const show = (text, ok = true) => msg($('backupStatus'), text, ok);
+
+  async function load() {
+    $('backupRows').innerHTML = '<tr><td colspan="5" class="muted">در حال بارگذاری…</td></tr>';
+    const r = await api('/accounts/backups/');
+    if (!r.ok) {
+      show(errText(r.data), false);
+      $('backupRows').innerHTML = '';
+      return;
+    }
+    const rows = r.data.backups || [];
+    $('backupCount').textContent = rows.length + ' نسخه';
+    if (!rows.length) {
+      $('backupRows').innerHTML = '<tr><td colspan="5" class="muted">هنوز فایلی در مسیرهای پشتیبان پیدا نشده است.</td></tr>';
+      show('فهرست پشتیبان‌ها به‌روز است.');
+      return;
+    }
+    $('backupRows').innerHTML = rows.map((b, i) => {
+      const source = b.source === 'secondary' ? 'مسیر دوم' : 'مسیر اصلی';
+      const date = new Date(b.modified_at).toLocaleString('fa-IR');
+      return '<tr><td style="direction:ltr;text-align:right;word-break:break-all">' + esc(b.name) +
+        '</td><td>' + source + '</td><td>' + bytes(b.size_bytes) + '</td><td>' + esc(date) +
+        '</td><td><button class="danger restoreBtn" data-index="' + i + '" type="button">بازیابی</button></td></tr>';
+    }).join('');
+    $('backupRows').querySelectorAll('.restoreBtn').forEach(button => {
+      button.addEventListener('click', async () => {
+        const b = rows[Number(button.dataset.index)];
+        if (!b) return;
+        const phrase = prompt('هشدار: اطلاعات فعلی سامانه با نسخه انتخاب‌شده جایگزین می‌شود.\nبرای ادامه دقیقاً عبارت «بازیابی» را وارد کنید:');
+        if (phrase === null) return;
+        if (phrase !== 'بازیابی') { show('عبارت تأیید صحیح نیست؛ هیچ تغییری انجام نشد.', false); return; }
+        if (!await askYesNo('آیا از بازیابی فایل ' + b.name + ' مطمئن هستید؟ در این مدت کاربران دیگر به سامانه دسترسی نخواهند داشت.')) return;
+        button.disabled = true;
+        show('بازیابی در حال انجام است؛ لطفاً پنجره را نبندید…');
+        const result = await api('/accounts/backups/restore/', {
+          method: 'POST',
+          json: {name: b.name, source: b.source, confirmation: phrase}
+        });
+        if (result.ok) {
+          show(result.data.detail || 'بازیابی انجام شد.');
+          await load();
+        } else {
+          show(errText(result.data), false);
+          button.disabled = false;
+        }
+      });
+    });
+    show('فهرست پشتیبان‌ها به‌روز است.');
+  }
+
+  $('refresh').addEventListener('click', load);
+  $('createBackup').addEventListener('click', async () => {
+    if (!await askYesNo('یک نسخه پشتیبان جدید از پایگاه داده و فایل‌های پیوست تهیه شود؟')) return;
+    $('createBackup').disabled = true;
+    show('در حال تهیه پشتیبان…');
+    const r = await api('/accounts/backups/create/', {method: 'POST'});
+    show(r.ok ? r.data.detail : errText(r.data), r.ok);
+    $('createBackup').disabled = false;
+    if (r.ok) await load();
+  });
+  $('uploadForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const file = $('backupFile').files[0];
+    if (!file) { show('ابتدا فایل پشتیبان را انتخاب کنید.', false); return; }
+    const form = new FormData();
+    form.append('backup_file', file);
+    show('در حال بارگذاری و بررسی فایل…');
+    const r = await api('/accounts/backups/upload/', {method: 'POST', body: form});
+    show(r.ok ? r.data.detail : errText(r.data), r.ok);
+    if (r.ok) { $('backupFile').value = ''; await load(); }
+  });
+  await load();
+})();
+</script>
+{% endblock %}
