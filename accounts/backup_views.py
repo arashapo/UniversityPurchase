@@ -13,6 +13,7 @@ from django.conf import settings
 from django.core.management import call_command, CommandError
 from django.db import connections
 from django.utils import timezone
+from cryptography.exceptions import InvalidTag
 from rest_framework.permissions import BasePermission
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
@@ -165,7 +166,7 @@ class BackupUploadView(APIView):
                 for chunk in uploaded.chunks():
                     target.write(chunk)
             details = _inspect_backup(destination)
-        except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
+        except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError, InvalidTag, RuntimeError) as exc:
             try:
                 destination.unlink(missing_ok=True)
             except (OSError, UnboundLocalError):
