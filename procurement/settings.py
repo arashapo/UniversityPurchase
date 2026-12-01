@@ -142,7 +142,9 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+# In Portable mode, generated static assets live beside the portable data,
+# not inside PyInstaller's temporary/internal application directory.
+STATIC_ROOT = Path(os.environ.get("APP_STATIC_ROOT", BASE_DIR / "staticfiles"))
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
@@ -153,6 +155,5 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {"password_recovery": "100/hour", "login_captcha": "1000/hour"},
 }
 
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.environ.get("APP_MEDIA_DIR", BASE_DIR / "media"))
 MEDIA_URL = "/media/"
-
