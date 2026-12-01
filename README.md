@@ -65,7 +65,7 @@ python manage.py createsuperuser
 | `APP_THREADS` | تعداد threadهای Waitress؛ پیش‌فرض ۱۶، متناسب با سخت‌افزار و آزمون بار تنظیم شود |
 | `DB_CONN_MAX_AGE` | عمر اتصال پایدار PostgreSQL بر حسب ثانیه؛ پیش‌فرض ۶۰ |
 | `BACKUP_DIR` | مسیر نسخه‌های پشتیبان؛ پیش‌فرض `backups_data` کنار پروژه |
-| `BACKUP_UPLOAD_MAX_BYTES` | سقف حجم فایل پشتیبان قابل بارگذاری از پنل مدیر اصلی؛ پیش‌فرض ۲۰ گیگابایت |
+| `BACKUP_UPLOAD_MAX_BYTES` | سقف حجم فایل پشتیبان قابل بارگذاری از پنل مدیر اصلی؛ پیش‌فرض ۱ گیگابایت |
 | `BACKUP_OFFSITE_DIR` | مسیر اختیاری دیسک دوم برای کپی رمزگذاری‌شده هر نسخه پشتیبان |
 | `BACKUP_ENCRYPTION_KEY` | کلید Base64 با ۳۲ بایت برای AES-256-GCM؛ اسکریپت زمان‌بندی آن را تولید می‌کند |
 | `PG_BIN` | مسیر پوشه `bin` نصب PostgreSQL، در صورت نبودن ابزارها در PATH |
