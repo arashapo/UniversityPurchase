@@ -14,6 +14,7 @@ from django.core.management import call_command, CommandError
 from django.db import connections
 from django.utils import timezone
 from rest_framework.permissions import BasePermission
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -74,6 +75,8 @@ def _inspect_backup(path):
             if archive.getinfo("manifest.json").file_size > 1024 * 1024:
                 raise ValueError("اطلاعات شناسنامه پشتیبان غیرمجاز است.")
             manifest = json.loads(archive.read("manifest.json"))
+            if not isinstance(manifest, dict):
+                raise ValueError("شناسنامه پشتیبان ساختار معتبری ندارد.")
             database_name = str(settings.DATABASES["default"]["NAME"])
             if manifest.get("format") != 1 or manifest.get("database") != database_name:
                 raise ValueError("این پشتیبان متعلق به پایگاه داده تنظیم‌شده نیست.")
@@ -135,8 +138,7 @@ class BackupCreateView(APIView):
 
 class BackupUploadView(APIView):
     permission_classes = [IsActiveSuperuser]
-    parser_classes = [__import__("rest_framework.parsers", fromlist=["MultiPartParser"]).MultiPartParser,
-                      __import__("rest_framework.parsers", fromlist=["FormParser"]).FormParser]
+    parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
         uploaded = request.FILES.get("backup_file")
