@@ -1,24 +1,70 @@
-"""اجرای عملیاتی با Waitress (روی ویندوز هم پایدار است)."""
+"""اجرای عملیاتی با Waitress؛ پشتیبانی از نصب معمولی و بسته Portable ویندوز."""
 import base64
 import os
 import secrets
+import sys
 from pathlib import Path
 
-CONFIG_FILE = Path(
-    os.environ.get(
-        "APP_CONFIG_FILE",
-        r"C:\ProgramData\Procurement\config.env",
-    )
-)
+IS_PORTABLE = bool(getattr(sys, "frozen", False) or os.environ.get("APP_PORTABLE") == "1")
+APP_ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+
+if IS_PORTABLE:
+    # همه داده‌های قابل‌تغییر کنار پوشه Portable نگهداری می‌شوند.
+    DATA_ROOT = Path(os.environ.setdefault("APP_DATA_DIR", str(APP_ROOT / "data"))).resolve()
+    os.environ.setdefault("APP_MEDIA_DIR", str(DATA_ROOT / "media"))
+    os.environ.setdefault("APP_STATIC_ROOT", str(DATA_ROOT / "staticfiles"))
+    os.environ.setdefault("BACKUP_DIR", str(DATA_ROOT / "backups"))
+    os.environ.setdefault("APP_LOG_DIR", str(DATA_ROOT / "logs"))
+    default_config = APP_ROOT / "config" / "config.env"
+else:
+    default_config = Path(r"C:\ProgramData\Procurement\config.env")
+
+CONFIG_FILE = Path(os.environ.get("APP_CONFIG_FILE", str(default_config)))
+
+
+def _write_initial_portable_config():
+    """Create first-run secrets and a safe editable PostgreSQL configuration."""
+    CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    data_root = Path(os.environ["APP_DATA_DIR"])
+    for folder in (
+        data_root,
+        Path(os.environ["APP_MEDIA_DIR"]),
+        Path(os.environ["APP_STATIC_ROOT"]),
+        Path(os.environ["BACKUP_DIR"]),
+        Path(os.environ["APP_LOG_DIR"]),
+    ):
+        folder.mkdir(parents=True, exist_ok=True)
+
+    django_key = secrets.token_urlsafe(64)
+    backup_key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii").rstrip("=")
+    initial = [
+        "# تنظیمات خصوصی نسخه Portable؛ این فایل را منتشر یا در Git ثبت نکنید.",
+        f"DJANGO_SECRET_KEY={django_key}",
+        f"BACKUP_ENCRYPTION_KEY={backup_key}",
+        "DJANGO_DEBUG=0",
+        "DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1",
+        "DJANGO_CSRF_ORIGINS=http://localhost:8000,http://127.0.0.1:8000",
+        "DB_NAME=procurement",
+        "DB_USER=postgres",
+        "DB_PASSWORD=",
+        "DB_HOST=127.0.0.1",
+        "DB_PORT=5432",
+        "APP_HOST=0.0.0.0",
+        "APP_PORT=8000",
+        "APP_THREADS=16",
+    ]
+    CONFIG_FILE.write_text("\n".join(initial) + "\n", encoding="utf-8")
 
 
 def _load_config_file():
     """Load KEY=VALUE settings without overriding the process environment."""
+    if IS_PORTABLE and not CONFIG_FILE.is_file():
+        _write_initial_portable_config()
+
     if not CONFIG_FILE.is_file():
         return
 
     lines = CONFIG_FILE.read_text(encoding="utf-8-sig").splitlines()
-    parsed = {}
     for raw_line in lines:
         line = raw_line.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -29,26 +75,14 @@ def _load_config_file():
         if value[:1] in ("'", '"') and value[-1:] == value[:1]:
             value = value[1:-1]
         if name:
-            parsed[name] = value
             os.environ.setdefault(name, value)
 
-    # A fresh installation needs one persistent AES-256 key before its first backup.
+    # A missing backup key is generated once and persisted in the private config.
     if not os.environ.get("BACKUP_ENCRYPTION_KEY"):
-        existing_lines = CONFIG_FILE.read_text(encoding="utf-8-sig").splitlines()
         key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii").rstrip("=")
-        replacement = f"BACKUP_ENCRYPTION_KEY={key}"
-        found = False
-        for index, raw_line in enumerate(existing_lines):
-            if raw_line.strip().startswith("BACKUP_ENCRYPTION_KEY="):
-                existing_lines[index] = replacement
-                found = True
-                break
-        if not found:
-            existing_lines.append(replacement)
-        CONFIG_FILE.write_text(
-            "\n".join(existing_lines) + "\n",
-            encoding="utf-8",
-        )
+        updated = list(lines)
+        updated.append(f"BACKUP_ENCRYPTION_KEY={key}")
+        CONFIG_FILE.write_text("\n".join(updated) + "\n", encoding="utf-8")
         os.environ["BACKUP_ENCRYPTION_KEY"] = key
 
 
@@ -75,7 +109,6 @@ def _prepare_static_files():
         raise RuntimeError(
             "فونت Vazirmatn در فایل‌های static پیدا نشد؛ بسته برنامه را بررسی کنید."
         )
-
 
 
 if __name__ == "__main__":
