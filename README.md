@@ -132,3 +132,17 @@ python serve.py
   ```
 - برای نگهداری روی دیسک دوم، مقدار `BACKUP_OFFSITE_DIR` را در `config.env` به مسیر محلی دیسک دوم (مثلاً `D:\UniversityPurchase-Backups`) تنظیم کنید. کلید رمزگذاری را جدا از سرور و پوشه‌های پشتیبان در محل امن نگهداری کنید؛ در صورت گم‌شدن کلید، فایل‌ها بازیابی‌پذیر نیستند.
 - ابزارهای `pg_dump` و `pg_restore` باید در PATH باشند یا مسیر PostgreSQL bin در `PG_BIN` تنظیم شود. اسکریپت زمان‌بندی تنظیمات برنامه را از `.env` یا `config.env` نیز می‌خواند.
+
+
+## ساخت نسخه Portable ویندوز
+
+برای ساخت پوشهٔ قابل‌انتقال، ابتدا وابستگی‌های ساخت را در محیط مجازی نصب کنید:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File .\packaging\portable\BUILD-PORTABLE.ps1
+```
+
+خروجی در `dist/Portable/` ساخته می‌شود. فایل `Start-Portable.bat` را برای اجرای برنامه به کار ببرید. تنظیمات خصوصی در اولین اجرا در `config/config.env` ایجاد می‌شوند و داده‌های قابل‌تغییر در `data/` قرار می‌گیرند.
+
+**مهم:** بستهٔ Portable شامل سرور PostgreSQL یا پایگاه دادهٔ بیمارستان نیست. PostgreSQL باید جداگانه نصب و اجرا شود یا برنامه به یک سرور PostgreSQL قابل‌دسترسی متصل شود. پیش از بهره‌برداری روی رایانهٔ دیگر، اتصال پایگاه داده، دسترسی شبکه، پشتیبان‌گیری و بازیابی باید در محیط آزمایشی بررسی شوند. جزئیات در `packaging/portable/PORTABLE-README.txt` آمده است.
