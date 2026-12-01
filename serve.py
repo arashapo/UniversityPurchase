@@ -1,5 +1,58 @@
-"""اجرای عملیاتی با Waitress (روی ویندوز هم پایدار است). دیگر به runserver نیاز نیست."""
+"""اجرای عملیاتی با Waitress (روی ویندوز هم پایدار است)."""
+import base64
 import os
+import secrets
+from pathlib import Path
+
+CONFIG_FILE = Path(
+    os.environ.get(
+        "APP_CONFIG_FILE",
+        r"C:\ProgramData\Procurement\config.env",
+    )
+)
+
+
+def _load_config_file():
+    """Load KEY=VALUE settings without overriding the process environment."""
+    if not CONFIG_FILE.is_file():
+        return
+
+    lines = CONFIG_FILE.read_text(encoding="utf-8-sig").splitlines()
+    parsed = {}
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.strip()
+        value = value.strip()
+        if value[:1] in ("'", '"') and value[-1:] == value[:1]:
+            value = value[1:-1]
+        if name:
+            parsed[name] = value
+            os.environ.setdefault(name, value)
+
+    # A fresh installation needs one persistent AES-256 key before its first backup.
+    if not os.environ.get("BACKUP_ENCRYPTION_KEY"):
+        existing_lines = CONFIG_FILE.read_text(encoding="utf-8-sig").splitlines()
+        key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii").rstrip("=")
+        replacement = f"BACKUP_ENCRYPTION_KEY={key}"
+        found = False
+        for index, raw_line in enumerate(existing_lines):
+            if raw_line.strip().startswith("BACKUP_ENCRYPTION_KEY="):
+                existing_lines[index] = replacement
+                found = True
+                break
+        if not found:
+            existing_lines.append(replacement)
+        CONFIG_FILE.write_text(
+            "\n".join(existing_lines) + "\n",
+            encoding="utf-8",
+        )
+        os.environ["BACKUP_ENCRYPTION_KEY"] = key
+
+
+_load_config_file()
 
 from waitress import serve
 
