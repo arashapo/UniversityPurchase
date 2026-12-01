@@ -94,7 +94,15 @@ class Command(BaseCommand):
                     archive.write(media_tar, "media.tar.gz")
                     archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False))
                 encrypt_file(archive_path, encrypted, key)
-                os.replace(encrypted, final)
+                # The system temp folder may be on another drive. Copy into the
+                # destination directory first, then atomically rename on that drive.
+                local_tmp = backup_dir / (final.name + ".tmp")
+                try:
+                    shutil.copy2(encrypted, local_tmp)
+                    os.replace(local_tmp, final)
+                finally:
+                    if local_tmp.exists():
+                        local_tmp.unlink()
 
             offsite_value = os.environ.get("BACKUP_OFFSITE_DIR", "").strip()
             if offsite_value:
