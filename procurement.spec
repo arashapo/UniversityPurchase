@@ -6,6 +6,9 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 ROOT = Path.cwd()
+ICON = ROOT / "assets" / "universitypurchase.ico"
+if not ICON.is_file():
+    raise FileNotFoundError(f"Application icon not found: {ICON}")
 packages = [
     "django",
     "rest_framework",
@@ -63,6 +66,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="UniversityPurchase",
+    icon=str(ICON),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
