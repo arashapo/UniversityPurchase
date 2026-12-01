@@ -1,12 +1,49 @@
 # -*- mode: python ; coding: utf-8 -*-
+# Build a self-contained onedir distribution. Mutable data/config are created
+# beside the executable at first launch, never inside PyInstaller's _internal.
 
+from pathlib import Path
+from PyInstaller.utils.hooks import collect_all, collect_submodules
+
+ROOT = Path.cwd()
+packages = [
+    "django",
+    "rest_framework",
+    "waitress",
+    "psycopg",
+    "cryptography",
+    "openpyxl",
+    "psutil",
+    "accounts",
+    "organization",
+    "purchasing",
+    "web",
+    "notifications",
+    "procurement",
+]
+
+datas = []
+binaries = []
+hiddenimports = []
+for package in packages:
+    package_datas, package_binaries, package_hidden = collect_all(package)
+    datas += package_datas
+    binaries += package_binaries
+    hiddenimports += package_hidden
+    hiddenimports += collect_submodules(package)
+
+# Explicitly include Django templates and the Persian font/static assets.
+datas += [
+    (str(ROOT / "web" / "templates"), "web/templates"),
+    (str(ROOT / "web" / "static"), "web/static"),
+]
 
 a = Analysis(
-    ['serve.py'],
-    pathex=[],
-    binaries=[],
-    datas=[('web/templates', 'web/templates')],
-    hiddenimports=['django.contrib.admin', 'django.contrib.staticfiles'],
+    ["serve.py"],
+    pathex=[str(ROOT)],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -19,20 +56,22 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
     [],
-    name='procurement',
+    exclude_binaries=True,
+    name="UniversityPurchase",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
+    upx=False,
     console=True,
     disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
+)
+
+portable = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    name="Portable",
 )
