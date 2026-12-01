@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from .backup_views import BackupCreateView, BackupListView, BackupRestoreView, BackupUploadView
 from .views import (
     AuditLogView,
     ChangePasswordView,
@@ -34,5 +35,9 @@ urlpatterns = [
     path("site-settings/background/", SiteBackgroundView.as_view()),
     path("change-password/", ChangePasswordView.as_view()),
     path("audit-log/", AuditLogView.as_view()),
+    path("backups/", BackupListView.as_view()),
+    path("backups/create/", BackupCreateView.as_view()),
+    path("backups/upload/", BackupUploadView.as_view()),
+    path("backups/restore/", BackupRestoreView.as_view()),
     path("online-users/", OnlineUsersView.as_view()),
 ] + router.urls
