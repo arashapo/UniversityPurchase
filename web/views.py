@@ -63,3 +63,20 @@ def monitoring_page(request):
     ):
         return redirect("/ui/")
     return render(request, "web/admin_monitoring.html")
+
+
+
+def backup_page(request):
+    """پنل پشتیبان‌گیری و بازیابی فقط برای مدیر اصلی واقعی."""
+    user = request.user
+    if not user.is_authenticated:
+        return redirect("/ui/login/")
+    if (
+        not user.is_active
+        or not user.is_superuser
+        or user.manually_locked
+        or user.is_login_locked()
+        or user.must_change_password
+    ):
+        return redirect("/ui/")
+    return render(request, "web/admin_backups.html")
