@@ -3,10 +3,15 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $Python = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
 $Spec = Join-Path $ProjectRoot "procurement.spec"
+$Icon = Join-Path $ProjectRoot "assets\universitypurchase.ico"
 $PortableDir = Join-Path $ProjectRoot "dist\Portable"
 
 if (-not (Test-Path $Python -PathType Leaf)) {
     throw "Python environment not found: $Python"
+}
+
+if (-not (Test-Path $Icon -PathType Leaf)) {
+    throw "Application icon not found: $Icon"
 }
 
 Push-Location $ProjectRoot
