@@ -71,7 +71,7 @@ def _inspect_backup(path):
             if len(names) != len(set(names)) or not required.issubset(set(names)):
                 raise ValueError("ساختار فایل پشتیبان کامل یا معتبر نیست.")
             for name in required:
-                if archive.getinfo(name).file_size > 1024**3:
+                if archive.getinfo(name).file_size > 20 * 1024**3:
                     raise ValueError("اندازه یکی از اجزای پشتیبان بیش از حد مجاز است.")
             if archive.getinfo("manifest.json").file_size > 1024 * 1024:
                 raise ValueError("اطلاعات شناسنامه پشتیبان غیرمجاز است.")
