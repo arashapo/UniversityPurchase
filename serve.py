@@ -59,10 +59,27 @@ from waitress import serve
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "procurement.settings")
 
 from django.core.wsgi import get_wsgi_application  # noqa: E402
+from django.core.management import call_command  # noqa: E402
+from django.conf import settings  # noqa: E402
 
 application = get_wsgi_application()
 
+
+def _prepare_static_files():
+    """Collect bundled web assets on first launch so Waitress can serve them."""
+    font_file = settings.STATIC_ROOT / "web" / "fonts" / "Vazirmatn-Variable.woff2"
+    if not font_file.is_file():
+        print("در حال آماده‌سازی فایل‌های ظاهری سامانه...")
+        call_command("collectstatic", interactive=False, verbosity=0)
+    if not font_file.is_file():
+        raise RuntimeError(
+            "فونت Vazirmatn در فایل‌های static پیدا نشد؛ بسته برنامه را بررسی کنید."
+        )
+
+
+
 if __name__ == "__main__":
+    _prepare_static_files()
     host = os.environ.get("APP_HOST", "0.0.0.0")
     port = int(os.environ.get("APP_PORT", "8000"))
     print(f"سامانه روی http://{host}:{port} در حال اجراست")
