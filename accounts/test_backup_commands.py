@@ -30,3 +30,15 @@ class BackupCommandTests(SimpleTestCase):
                 archive.addfile(member, io.BytesIO(b"x"))
             with self.assertRaises(CommandError):
                 _extract_media(archive_path, Path(folder) / "restore")
+
+
+    def test_restore_rejects_windows_backslash_path_traversal(self):
+        with tempfile.TemporaryDirectory() as folder:
+            archive_path = Path(folder) / "bad-windows.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                member = tarfile.TarInfo(r"media\..\..\outside.txt")
+                member.size = 1
+                import io
+                archive.addfile(member, io.BytesIO(b"x"))
+            with self.assertRaises(CommandError):
+                _extract_media(archive_path, Path(folder) / "restore")
