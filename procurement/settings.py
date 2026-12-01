@@ -157,3 +157,49 @@ REST_FRAMEWORK = {
 
 MEDIA_ROOT = Path(os.environ.get("APP_MEDIA_DIR", BASE_DIR / "media"))
 MEDIA_URL = "/media/"
+
+
+# ثبت خطاها با جزئیات فنی؛ مسیر فایل گزارش با APP_LOG_DIR قابل تنظیم است.
+_LOG_DIR = Path(os.environ.get("APP_LOG_DIR", BASE_DIR / "logs"))
+_LOG_HANDLERS = {
+    "console": {
+        "class": "logging.StreamHandler",
+        "formatter": "verbose",
+    }
+}
+try:
+    _LOG_DIR.mkdir(parents=True, exist_ok=True)
+    _LOG_HANDLERS["file"] = {
+        "class": "logging.handlers.RotatingFileHandler",
+        "filename": str(_LOG_DIR / "application.log"),
+        "maxBytes": 5 * 1024 * 1024,
+        "backupCount": 5,
+        "encoding": "utf-8",
+        "formatter": "verbose",
+    }
+except OSError:
+    # اگر مسیر فایل قابل نوشتن نبود، گزارش‌ها همچنان در خروجی کنسول ثبت می‌شوند.
+    pass
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "verbose": {
+            "format": "%(asctime)s %(levelname)s %(name)s "
+                      "%(pathname)s:%(lineno)d - %(message)s",
+        },
+    },
+    "handlers": _LOG_HANDLERS,
+    "root": {
+        "handlers": list(_LOG_HANDLERS),
+        "level": "INFO",
+    },
+    "loggers": {
+        "django.request": {
+            "handlers": list(_LOG_HANDLERS),
+            "level": "ERROR",
+            "propagate": False,
+        },
+    },
+}
