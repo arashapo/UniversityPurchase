@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
@@ -37,7 +37,7 @@ class BackupAdminAccessTests(TestCase):
         self.assertEqual(api.get("/api/accounts/backups/").status_code, 403)
         api.force_authenticate(self.admin)
         with tempfile.TemporaryDirectory() as folder:
-            with patch.dict(os.environ, {"BACKUP_DIR": folder}, clear=False):
+            with patch.dict(os.environ, {"BACKUP_DIR": folder, "BACKUP_OFFSITE_DIR": ""}, clear=False):
                 response = api.get("/api/accounts/backups/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["backups"], [])
