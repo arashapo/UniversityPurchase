@@ -54,9 +54,9 @@ def _backup_roots():
 
 def _max_upload_bytes():
     try:
-        return max(1, int(os.environ.get("BACKUP_UPLOAD_MAX_BYTES", str(20 * 1024**3))))
+        return max(1, int(os.environ.get("BACKUP_UPLOAD_MAX_BYTES", str(1024**3))))
     except (TypeError, ValueError):
-        return 20 * 1024**3
+        return 1024**3
 
 
 def _inspect_backup(path):
@@ -71,7 +71,7 @@ def _inspect_backup(path):
             if len(names) != len(set(names)) or not required.issubset(set(names)):
                 raise ValueError("ساختار فایل پشتیبان کامل یا معتبر نیست.")
             for name in required:
-                if archive.getinfo(name).file_size > 20 * 1024**3:
+                if archive.getinfo(name).file_size > 1024**3:
                     raise ValueError("اندازه یکی از اجزای پشتیبان بیش از حد مجاز است.")
             if archive.getinfo("manifest.json").file_size > 1024 * 1024:
                 raise ValueError("اطلاعات شناسنامه پشتیبان غیرمجاز است.")
