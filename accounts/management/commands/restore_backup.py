@@ -5,7 +5,7 @@ import subprocess
 import tarfile
 import tempfile
 import zipfile
-from pathlib import Path,PurePosixPath
+from pathlib import Path,PurePosixPath,PureWindowsPath
 
 from django.conf import settings
 from django.core.management.base import BaseCommand,CommandError
@@ -18,13 +18,25 @@ def _extract_media(tar_path,destination):
     with tarfile.open(tar_path,"r:gz") as archive:
         for member in archive.getmembers():
             name=PurePosixPath(member.name)
-            if name.is_absolute() or ".." in name.parts or not name.parts or name.parts[0]!="media":
+            windows_name=PureWindowsPath(member.name)
+            if (
+                name.is_absolute()
+                or windows_name.is_absolute()
+                or windows_name.drive
+                or "\\" in member.name
+                or ".." in name.parts
+                or any(":" in part for part in name.parts)
+                or not name.parts
+                or name.parts[0]!="media"
+            ):
                 raise CommandError("مسیر نامعتبر در آرشیو رسانه وجود دارد.")
             if member.issym() or member.islnk() or not (member.isdir() or member.isfile()):
                 raise CommandError("نوع فایل غیرمجاز در آرشیو رسانه وجود دارد.")
             relative=PurePosixPath(*name.parts[1:])
             if not relative.parts: continue
             target=destination.joinpath(*relative.parts)
+            if not target.resolve().is_relative_to(destination.resolve()):
+                raise CommandError("مسیر فایل از پوشه رسانه خارج می‌شود.")
             target.parent.mkdir(parents=True,exist_ok=True)
             if member.isdir(): target.mkdir(parents=True,exist_ok=True)
             else:
