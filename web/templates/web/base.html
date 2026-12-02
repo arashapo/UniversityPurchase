@@ -101,9 +101,29 @@ async function api(path, opts = {}) {
   const init = {method: opts.method || 'GET', credentials: 'same-origin', headers};
   if (opts.json !== undefined) { headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(opts.json); }
   if (opts.body !== undefined) init.body = opts.body;
-  const r = await fetch('/api' + path, init);
+  let r;
+  try {
+    r = await fetch('/api' + path, init);
+  } catch (e) {
+    return {
+      ok: false,
+      status: 0,
+      data: {detail: 'ارتباط با سرور برقرار نشد. اتصال شبکه و وضعیت سرور را بررسی کنید.'}
+    };
+  }
   let data = null;
-  try { data = await r.json(); } catch (e) {}
+  try {
+    data = await r.json();
+  } catch (e) {
+    data = {
+      detail: r.ok
+        ? 'پاسخ سرور قابل‌خواندن نیست.'
+        : `سرور پاسخ خطا داد (HTTP ${r.status}). جزئیات فنی در گزارش سرور ثبت شده است.`
+    };
+  }
+  if (!r.ok && (!data || typeof data !== 'object')) {
+    data = {detail: `عملیات ناموفق بود (HTTP ${r.status}).`};
+  }
   return {ok: r.ok, status: r.status, data};
 }
 async function apiAll(path) {
